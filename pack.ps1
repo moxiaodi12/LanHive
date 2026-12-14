@@ -2,7 +2,7 @@
     pack.ps1 - 组装可运行的产物文件夹（默认 ..\Web_AI）
 
     把源码文件夹里的运行时资源（web、llama、models、config.ini、
-    start.bat、使用说明.txt）同步到产物文件夹。使用增量复制，
+    start.bat、使用说明.txt、使用说明.en.txt）同步到产物文件夹。使用增量复制，
     只覆盖有变化的文件，绝不删除产物文件夹里已有的东西
     （尤其是 models 里的 gguf 模型）。
 
@@ -67,7 +67,7 @@ foreach ($dir in @('web', 'llama', 'models')) {
 }
 
 # ---------- 单个文件 ----------
-foreach ($file in @('config.ini', 'start.bat', '使用说明.txt')) {
+foreach ($file in @('config.ini', 'start.bat', '使用说明.txt', '使用说明.en.txt')) {
     $from = Join-Path $Source $file
     if (-not (Test-Path -LiteralPath $from)) { continue }
     Copy-Item -LiteralPath $from -Destination (Join-Path $Product $file) -Force

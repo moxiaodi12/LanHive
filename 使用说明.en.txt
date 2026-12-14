@@ -1,0 +1,105 @@
+================================================================
+  LAN AI Chat Server - User Guide (English)
+================================================================
+
+WHAT IS THIS?
+A completely offline LAN AI chat tool:
+- Runs on a local Windows PC; other computers access it in a browser with no software to install
+- AI model: MiniCPM5-2B (Q4_K_M quantization), running on the local CPU
+- Handles one user's conversation at a time; other users wait in a queue automatically
+- Chat history is stored in each browser's cache (it stays there until the browser data is cleared)
+
+Note: the web interface labels are currently in Chinese. English translations of
+the main labels are given in parentheses below.
+
+HOW TO START
+Option 1: double-click start.bat
+Option 2: double-click server.exe
+After startup, the console displays the URLs, for example:
+    Local access:  http://127.0.0.1:9090
+    LAN access:    http://192.168.x.x:9090
+Send the "LAN access" URL to colleagues/friends; open it in a browser to chat.
+
+FOLDER CONTENTS
+  server.exe                Main program (statically linked; no runtime required)
+  start.bat                 One-click launcher
+  config.ini                Configuration (port, context size, system prompt, etc.)
+  web\index.html            Web UI (standalone file; customize as you like)
+  llama\                    Bundled llama.cpp inference engine and runtime libraries
+  models\                   Model files (GGUF; not included in the repository - prepare your own)
+  server.log                Runtime log (appended automatically)
+
+COMMON FEATURES
+- Continuous conversation: ask follow-up questions; the AI remembers previous messages
+- Context usage: the left panel shows this conversation's context usage in real time
+- Context full: history is never compressed, trimmed or discarded automatically;
+  * when a reply reaches the window limit, it is truncated (the status shows "已达上限" / limit reached)
+  * if the prompt itself does not fit, the request is rejected and you are prompted to start a new chat
+- Output length: set it in the "输出" (Output) field next to the input box (default 2048 tokens);
+  the actual reply length is also limited by the remaining context
+- Queue status: the left panel shows your queue position and the current generation speed
+- Stop generation: click "■ 停止" (Stop) while generating to interrupt it
+- New chat: clears the chat history in this browser and resets the context
+- Export: saves the chat history as a text file
+- Coding: describe what you need; the model is good at Python; code blocks can be copied with one click
+- Thinking: the AI's "深度思考" (deep thinking) content can be expanded or collapsed
+
+CONFIGURATION (config.ini)
+  Port      = 9090    HTTP port. Default 9090; if occupied, tries +5 each time
+                      (9095, 9100, ...) until it finds a free port
+  CtxSize   = 4096    Context window (tokens). Larger values use more memory;
+                      no output space is reserved, and replies that reach the window limit are truncated
+  Model     = ...     Model file name (inside the models folder)
+  SystemPrompt = ...  System prompt that defines the AI's role, tone and answers
+                      Supports multiple lines: start continuation lines with |
+  Mtp       = 0       MTP (multi-token prediction) speculative decoding switch
+  MtpDraft  = 3       Number of draft tokens per speculation step (active when Mtp=1)
+  The maximum reply length (MaxTokens) is NOT configured here; it is set by
+  the "输出" (Output) field in the web UI.
+  Restart the server after changes (prompt changes also require a restart).
+
+ABOUT MTP MODELS
+- The bundled engine llama.cpp build 10644 supports MTP speculative decoding,
+  which can significantly speed up generation
+- Requirements: the model's GGUF file must have MTP headers (mtp.* tensors).
+  The current default model, MiniCPM5-2B, does not support MTP
+- How to use:
+  1. Download a GGUF model with MTP headers (for example a DeepSeek-V3/R1-MTP
+     or a community MTP fine-tune) and put it in the models folder
+  2. In config.ini set Model to the new model's file name and set Mtp to 1
+  3. Restart the server; if the model has no MTP headers, the startup log reports a clear error
+
+CONSOLE COMMANDS
+  quit or q   Exit the server
+  status      Show the current queue status
+  help        Show help
+
+FAQ
+1. Other computers cannot open the web page?
+   - Check that both computers are on the same LAN (they can ping each other)
+   - Make sure Windows Firewall allows server.exe
+     (allow it when prompted on first run; otherwise allow it manually in
+      Control Panel -> Windows Defender Firewall -> Allow an app or feature through Windows Defender Firewall)
+   - Confirm you are using the "LAN access" URL shown in the console
+
+2. Server fails to start?
+   - Check the console log: a missing model file or an incomplete llama folder is reported explicitly
+   - Not enough memory: keep at least 3 GB of free memory
+
+3. Replies are slow?
+   - CPU-only inference; speed depends on the computer's CPU
+   - The first question is slower (model loading); later ones are normal
+   - Reduce the "Output" length or use a smaller model
+
+4. Moving to another computer?
+   Copy the entire Web_AI folder (or the extracted release folder) to any
+   64-bit Windows PC (Windows 7 or later) and double-click start.bat;
+   no runtime installation is needed.
+
+TECHNICAL NOTES
+- The main program server.exe is statically compiled with MinGW-w64 and depends
+  only on Windows system DLLs (kernel32/msvcrt/ws2_32/iphlpapi); no VC++ runtime is needed
+- Works in paths containing Chinese characters (paths are handled as UTF-8 / Unicode)
+- Runtime libraries needed by the llama engine (vcruntime140 etc.) are bundled in llama\
+- Model: MiniCPM5-2B-Q4_K_M.gguf (about 1.5 GB; prepare it yourself and put it in models\)
+- The web UI and program are separate; you can modify web\index.html to customize the interface

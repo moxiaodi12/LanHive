@@ -6,6 +6,8 @@ LanChat is a fully offline AI chat server for Windows PCs. Start it on one host 
 
 > This is a source repository. Large GGUF models and the compiled `server.exe` are not tracked by Git. Follow the Quick Start below to prepare a model and build the app.
 
+The latest Windows x64 package is available on [GitHub Releases](https://github.com/moxiaodi12/LanChat/releases/latest); see [CHANGELOG.md](./CHANGELOG.md) for version history.
+
 ## Features
 
 - **Fully offline**: the web assets, HTTP server and llama.cpp inference all run locally. No cloud API is required.
@@ -26,6 +28,8 @@ LanChat is a fully offline AI chat server for Windows PCs. Start it on one host 
 - At least 3 GB of free memory is recommended (CPU inference; no discrete GPU required)
 - A modern browser such as Chrome or Edge
 - MinGW-w64 `g++` to build from source (see below)
+
+> Prefer not to build? Download the Windows x64 release package from [GitHub Releases](https://github.com/moxiaodi12/LanChat/releases/latest), extract it, put a model in `models\`, and double-click `start.bat`. The release package does not include model weights.
 
 ### 1. Get the source
 
@@ -63,8 +67,9 @@ Web_AI\
 ├─ config.ini
 ├─ web\index.html
 ├─ llama\
-├─ models\
-└─ 使用说明.txt
+├─ models\README.md
+├─ 使用说明.txt
+└─ 使用说明.en.txt
 ```
 
 - Compile only, without assembling: `build.bat compile`
@@ -132,9 +137,11 @@ LanChat/
 ├─ build.bat          One-step build and assembly
 ├─ pack.ps1           Product assembly script
 ├─ 使用说明.txt        End-user guide (Chinese)
+├─ 使用说明.en.txt     End-user guide (English)
 ├─ 编译说明.txt        Detailed build guide (Chinese)
 ├─ e2e_test.ps1       HTTP API tests (server must be running)
 ├─ cdp_test.ps1       Browser UI checks via Edge (server must be running)
+├─ CHANGELOG.md       Bilingual changelog
 ├─ README.md          Chinese README
 └─ README.en.md       English README
 ```
@@ -157,7 +164,7 @@ powershell -ExecutionPolicy Bypass -File .\cdp_test.ps1
 3. **Replies are slow.** Inference runs on the CPU, so speed depends on the processor. The first request also loads the model. Try a shorter output or a smaller model.
 4. **The UI says the context is full.** This is intentional: history is not compressed automatically. Click "＋ 新对话" (New chat) to clear the context and continue.
 5. **MTP is not taking effect.** The default model has no MTP tensors. Use a GGUF model with `mtp.*` tensors and set `Mtp` to `1`.
-6. **Moving to another computer.** Copy the whole `Web_AI` folder to another 64-bit Windows PC and double-click `start.bat`; no runtime installation is needed.
+6. **Moving to another computer.** Copy the whole `Web_AI` folder (or the extracted release folder) to another 64-bit Windows PC and double-click `start.bat`; no runtime installation is needed.
 
 ## Security notes
 
@@ -168,4 +175,5 @@ powershell -ExecutionPolicy Bypass -File .\cdp_test.ps1
 ## More
 
 - The author's earlier introduction article (some details may be outdated; in Chinese): [CSDN blog](https://blog.csdn.net/2401_84336995/article/details/164121068?fromshare=blogdetail&sharetype=blogdetail&sharerId=164121068&sharerefer=PC&sharesource=2401_84336995&sharefrom=from_link)
+- Version history: [CHANGELOG.md](./CHANGELOG.md)
 - License: no open-source license has been specified for this repository yet.

@@ -6,6 +6,8 @@ LanChat 是一个可在 Windows 电脑上完全离线运行的局域网 AI 聊�
 
 > 本仓库是源码仓库：大型 GGUF 模型文件和编译产物 `server.exe` 不纳入 Git，请按下文「快速开始」准备模型并构建。
 
+最新 Windows x64 发行包见 [GitHub Releases](https://github.com/moxiaodi12/LanChat/releases/latest)，版本变更见 [CHANGELOG.md](./CHANGELOG.md)。
+
 ## 功能特性
 
 - **完全离线**：网页资源、HTTP 服务与 llama.cpp 推理都在本机运行，不依赖云端 API。
@@ -26,6 +28,8 @@ LanChat 是一个可在 Windows 电脑上完全离线运行的局域网 AI 聊�
 - 建议至少 3 GB 空闲内存（纯 CPU 推理，无需独立显卡）
 - Chrome / Edge 等现代浏览器
 - 从源码构建需要 MinGW-w64 `g++`（见下文）
+
+> 不想从源码构建？可直接从 [GitHub Releases](https://github.com/moxiaodi12/LanChat/releases/latest) 下载 Windows x64 发行包，解压并把模型放入 `models\` 后双击 `start.bat`。发行包不包含模型权重。
 
 ### 1. 获取源码
 
@@ -63,8 +67,9 @@ Web_AI\
 ├─ config.ini
 ├─ web\index.html
 ├─ llama\
-├─ models\
-└─ 使用说明.txt
+├─ models\README.md
+├─ 使用说明.txt
+└─ 使用说明.en.txt
 ```
 
 - 只编译不组装：`build.bat compile`
@@ -132,9 +137,11 @@ LanChat/
 ├─ build.bat           一键编译 + 组装
 ├─ pack.ps1            产物组装脚本
 ├─ 使用说明.txt         最终用户使用说明
+├─ 使用说明.en.txt      英文使用说明
 ├─ 编译说明.txt         详细编译说明
 ├─ e2e_test.ps1        HTTP 接口测试（需先启动服务器）
 ├─ cdp_test.ps1        浏览器界面调试（需 Edge 与已启动的服务器）
+├─ CHANGELOG.md        中英文更新记录
 ├─ README.md           中文说明
 └─ README.en.md        英文说明
 ```
@@ -157,7 +164,7 @@ powershell -ExecutionPolicy Bypass -File .\cdp_test.ps1
 3. **回复很慢？** 纯 CPU 推理，速度取决于 CPU；首次请求需要加载模型；可减少输出长度或换用更小的模型。
 4. **提示上下文已满？** 这是设计行为：不会自动压缩或裁剪历史。点击「＋ 新对话」清空当前上下文后重新提问。
 5. **MTP 不生效？** 默认模型不带 MTP 头；需换用带 `mtp.*` 张量的 GGUF 模型，并把 `Mtp` 设为 `1`。
-6. **换电脑使用？** 把整个 `Web_AI` 文件夹复制到另一台 64 位 Windows 电脑，双击 `start.bat` 即可，无需安装运行库。
+6. **换电脑使用？** 把整个 `Web_AI` 文件夹（或解压后的发行包文件夹）复制到另一台 64 位 Windows 电脑，双击 `start.bat` 即可，无需安装运行库。
 
 ## 安全提示
 
@@ -168,4 +175,5 @@ powershell -ExecutionPolicy Bypass -File .\cdp_test.ps1
 ## 其他
 
 - 作者早前的介绍文章（部分内容可能已过期）：[CSDN 博客](https://blog.csdn.net/2401_84336995/article/details/164121068?fromshare=blogdetail&sharetype=blogdetail&sharerId=164121068&sharerefer=PC&sharesource=2401_84336995&sharefrom=from_link)
+- 版本变更：[CHANGELOG.md](./CHANGELOG.md)
 - 许可证：当前仓库未指定开源许可证。
