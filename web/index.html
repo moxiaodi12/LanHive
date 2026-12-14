@@ -3,135 +3,467 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#eef3fa">
 <title>局域网 AI 助手</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235b8cff'/%3E%3Cstop offset='1' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ccircle cx='24' cy='34' r='7' fill='white'/%3E%3Ccircle cx='42' cy='34' r='7' fill='white'/%3E%3Crect x='18' y='44' width='30' height='6' rx='3' fill='white' opacity='0.85'/%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#0a0e16; --bg2:#0d1320; --card:#121a2a; --card2:#16203a;
-  --border:#1d2942; --border2:#27365c;
-  --text:#e9eef8; --dim:#8c99b8; --dim2:#5d6b8c;
-  --accent:#5b8cff; --accent2:#8b5cf6; --accent-grad:linear-gradient(135deg,#5b8cff,#8b5cf6);
-  --ok:#3ddc84; --warn:#ffb454; --err:#ff6b6b;
-  --code-bg:#090d16; --bubble-user:linear-gradient(135deg,#3564e6,#5b4df0);
-  --radius:14px; --radius-sm:9px;
-  --mono:Consolas,'Cascadia Mono','Courier New',monospace;
+  color-scheme:light;
+  --canvas:#edf2f9;
+  --bg:#ffffff;
+  --bg2:#f8faff;
+  --card:#ffffff;
+  --card2:#f4f7fd;
+  --border:#e6ecf6;
+  --border2:#dbe4f1;
+  --text:#1a2436;
+  --text-soft:#33415c;
+  --dim:#69788f;
+  --dim2:#8b98ab;
+  --accent:#3d63f5;
+  --accent2:#7b5cf0;
+  --accent-soft:#edf3ff;
+  --accent-grad:linear-gradient(135deg,#4d7cff 0%,#7c5cf5 100%);
+  --ok:#12a150;
+  --warn:#b26a00;
+  --err:#dc2626;
+  --code-bg:#f7f9fe;
+  --code-border:#e4ebf6;
+  --bubble-user:linear-gradient(135deg,#3f6df6 0%,#6d5bf0 100%);
+  --radius:16px;
+  --radius-sm:10px;
+  --shadow-sm:0 1px 2px rgba(16,24,40,.04);
+  --shadow:0 8px 24px rgba(16,24,40,.06);
+  --shadow-lg:0 24px 70px rgba(16,24,40,.10);
+  --mono:'Cascadia Mono',Consolas,'Courier New',monospace;
 }
 *{margin:0;padding:0;box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;overflow:hidden}
 body{
-  font-family:-apple-system,'Segoe UI','Microsoft YaHei','PingFang SC',system-ui,sans-serif;
-  background:var(--bg); color:var(--text); font-size:15px; line-height:1.65;
-  background-image:radial-gradient(1200px 500px at 80% -10%,rgba(91,140,255,.08),transparent 60%),
-                   radial-gradient(900px 420px at -10% 110%,rgba(139,92,246,.07),transparent 60%);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei','PingFang SC',system-ui,sans-serif;
+  background-color:var(--canvas);
+  background-image:
+    radial-gradient(980px 620px at 102% -12%,rgba(77,124,255,.12),transparent 62%),
+    radial-gradient(820px 540px at -8% 112%,rgba(124,92,245,.10),transparent 62%);
+  color:var(--text);font-size:15px;line-height:1.65;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
 }
-.app{display:grid;grid-template-columns:300px 1fr;grid-template-rows:minmax(0,1fr);height:100vh;height:100dvh;max-width:1600px;margin:0 auto;border-left:1px solid var(--border);border-right:1px solid var(--border)}
+::selection{background:rgba(61,99,245,.18);color:var(--text)}
+button,select,input,textarea{font-family:inherit}
+button{color:inherit}
+:focus-visible{outline:2px solid rgba(61,99,245,.5);outline-offset:2px}
+*{scrollbar-width:thin;scrollbar-color:#cfd9e8 transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#d5dfec;border:3px solid transparent;background-clip:content-box;border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:#bcc9db;border:3px solid transparent;background-clip:content-box}
+
+/* ---------- 整体外壳 ---------- */
+.app{
+  display:grid;grid-template-columns:292px minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+  height:calc(100vh - 28px);height:calc(100dvh - 28px);
+  width:calc(100% - 28px);max-width:1480px;margin:14px auto;
+  background:var(--bg);border:1px solid rgba(219,228,241,.95);border-radius:22px;
+  box-shadow:var(--shadow-lg);overflow:hidden;
+}
 
 /* ---------- 侧栏 ---------- */
-.side{background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:22px 18px;gap:14px;overflow-y:auto;min-height:0}
-.brand{display:flex;align-items:center;gap:12px;padding-bottom:6px}
-.logo{width:44px;height:44px;border-radius:12px;background:var(--accent-grad);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:#fff;box-shadow:0 4px 18px rgba(91,140,255,.35);flex:none}
-.brand h1{font-size:16.5px;font-weight:700;letter-spacing:.3px}
-.brand .sub{font-size:12px;color:var(--dim);margin-top:2px}
-.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 15px}
-.card-title{font-size:12.5px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
-.card-title .hint{font-weight:400;text-transform:none;letter-spacing:0;font-size:11.5px;color:var(--dim2)}
-.row{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:3.5px 0;gap:8px}
-.row span:first-child{color:var(--dim)}
-.row span:last-child{color:var(--text);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--err);flex:none;display:inline-block}
-.dot.ok{background:var(--ok);box-shadow:0 0 8px rgba(61,220,132,.6)}
-.badge{font-size:12px;padding:2.5px 10px;border-radius:999px;background:var(--card2);border:1px solid var(--border2);color:var(--dim)}
-.badge.busy{color:#cfe0ff;border-color:var(--accent);background:rgba(91,140,255,.12)}
-.badge.wait{color:var(--warn);border-color:var(--warn);background:rgba(255,180,84,.08)}
-.meter{height:7px;background:var(--code-bg);border-radius:999px;overflow:hidden;margin:2px 0 8px;border:1px solid var(--border)}
-.meter-fill{height:100%;width:0%;border-radius:999px;background:var(--accent-grad);transition:width .5s ease}
-.meter-fill.warn{background:linear-gradient(135deg,#ffb454,#ff7a6b)}
-.side-actions{display:flex;gap:9px}
-.side-actions button{flex:1;padding:9px 0;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:13px;cursor:pointer;transition:.15s;font-family:inherit}
-.side-actions button:hover{border-color:var(--accent);color:#fff;background:var(--card2)}
-.foot{margin-top:auto;font-size:11.5px;color:var(--dim2);text-align:center;line-height:1.8;padding-top:6px}
+.side{
+  background:linear-gradient(180deg,#f9fbff 0%,#f4f7fd 100%);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;padding:22px 18px 18px;gap:14px;
+  overflow-y:auto;min-height:0;
+}
+.brand{display:flex;align-items:center;gap:12px;padding:2px 2px 8px;flex:none}
+.logo{
+  width:44px;height:44px;border-radius:13px;background:var(--accent-grad);
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;
+  color:#fff;letter-spacing:.5px;flex:none;position:relative;
+  box-shadow:0 8px 20px rgba(61,99,245,.28),inset 0 1px 0 rgba(255,255,255,.32);
+}
+.brand h1{font-size:16.5px;font-weight:700;letter-spacing:.2px;line-height:1.3}
+.brand .sub{font-size:11.5px;color:var(--dim);margin-top:3px;letter-spacing:.1px}
+.side-cards{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px 15px;box-shadow:var(--shadow-sm);min-width:0;
+}
+.card-title{
+  font-size:11.5px;font-weight:700;color:var(--dim);letter-spacing:.6px;
+  margin-bottom:10px;display:flex;align-items:center;gap:7px;
+}
+.card-title::before{
+  content:'';width:6px;height:6px;border-radius:50%;background:var(--accent);
+  box-shadow:0 0 0 3px var(--accent-soft);flex:none;
+}
+.card-title .hint{
+  font-weight:400;letter-spacing:0;font-size:11px;color:var(--dim2);margin-left:auto;
+}
+.server-state{
+  display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:8px;
+  background:#f6f9ff;border:1px solid #e8eefb;border-radius:10px;
+  font-size:13px;font-weight:600;color:var(--text-soft);
+}
+.server-state-hint{margin-left:auto;font-size:10.5px;font-weight:500;color:var(--dim2);letter-spacing:.2px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12.5px;padding:4px 0}
+.row > span:first-child{color:var(--dim);flex:none}
+.row > span:last-child{
+  color:var(--text-soft);font-weight:500;text-align:right;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:166px;
+}
+.dot{
+  width:7px;height:7px;border-radius:50%;background:#f87171;flex:none;display:inline-block;
+  box-shadow:0 0 0 3px rgba(248,113,113,.14);
+}
+.dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(18,161,80,.14)}
+.badge{
+  font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:999px;
+  background:#f1f5fb;border:1px solid var(--border2);color:var(--dim);
+}
+.badge.busy{color:#2450c8;border-color:#c9d9ff;background:#edf3ff}
+.badge.wait{color:#9a5b00;border-color:#f4d7a4;background:#fff8eb}
+.meter{
+  height:7px;background:#e9eef7;border-radius:999px;overflow:hidden;margin:4px 0 10px;
+  box-shadow:inset 0 1px 2px rgba(16,24,40,.05);
+}
+.meter-fill{
+  height:100%;width:0%;border-radius:999px;background:var(--accent-grad);
+  transition:width .55s cubic-bezier(.22,1,.36,1);
+}
+.meter-fill.warn{background:linear-gradient(135deg,#f59e0b,#ef4444)}
+.side-actions{display:flex;gap:9px;margin-top:2px;flex:none}
+.btn{
+  flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  height:40px;padding:0 12px;border-radius:11px;font-size:13px;font-weight:600;
+  cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s,background .15s,color .15s;
+  white-space:nowrap;
+}
+.btn-primary{
+  border:1px solid transparent;background:var(--accent-grad);color:#fff;
+  box-shadow:0 6px 16px rgba(61,99,245,.24);
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 9px 22px rgba(61,99,245,.30);filter:brightness(1.03)}
+.btn-ghost{background:#fff;border:1px solid var(--border2);color:var(--text-soft)}
+.btn-ghost:hover{border-color:#b9c9f8;background:var(--accent-soft);color:var(--accent)}
+.btn:active{transform:translateY(0)}
+.foot{
+  margin-top:auto;font-size:11px;color:var(--dim2);text-align:center;line-height:1.9;
+  padding-top:10px;border-top:1px dashed var(--border);
+}
 
 /* ---------- 聊天区 ---------- */
 .chat{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
-.chat-head{padding:16px 26px 13px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:baseline;flex:none}
-.chat-title{font-size:16px;font-weight:700}
-.chat-meta{font-size:12px;color:var(--dim)}
-.msgs{flex:1;overflow-y:auto;padding:22px 26px 8px;scroll-behavior:smooth}
-.welcome{max-width:640px;margin:8vh auto 0;text-align:center;animation:fadein .5s ease}
-.welcome .big{width:64px;height:64px;border-radius:18px;background:var(--accent-grad);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;color:#fff;margin:0 auto 18px;box-shadow:0 8px 30px rgba(91,140,255,.35)}
-.welcome h2{font-size:22px;margin-bottom:8px}
-.welcome p{color:var(--dim);font-size:14px;margin-bottom:24px}
-.chips{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
-.chip{padding:8px 15px;border-radius:999px;border:1px solid var(--border2);background:var(--card);color:var(--dim);font-size:13px;cursor:pointer;transition:.15s;font-family:inherit}
-.chip:hover{color:#fff;border-color:var(--accent);background:var(--card2);transform:translateY(-1px)}
-.msg{display:flex;margin:0 0 18px;gap:11px;animation:fadein .25s ease}
-.msg .avatar{width:34px;height:34px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700}
+.chat-head{
+  padding:18px 30px 15px;border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;gap:14px;flex:none;
+  background:rgba(255,255,255,.9);
+}
+.chat-head-main{min-width:0}
+.chat-title{font-size:17px;font-weight:700;letter-spacing:.2px;line-height:1.3}
+.chat-meta{font-size:11.5px;color:var(--dim);margin-top:3px}
+.head-status{
+  display:inline-flex;align-items:center;gap:7px;flex:none;
+  font-size:11.5px;font-weight:600;color:#0f8a45;
+  background:#ecfdf3;border:1px solid #c9f2da;border-radius:999px;padding:5px 11px;
+  transition:color .2s,background .2s,border-color .2s;
+}
+.head-status.offline{color:var(--err);background:#fef2f2;border-color:#fecaca}
+.head-status.offline .dot{background:#f87171;box-shadow:0 0 0 3px rgba(248,113,113,.14)}
+.msgs{
+  flex:1;overflow-y:auto;padding:26px 30px 6px;scroll-behavior:smooth;
+  overscroll-behavior:contain;
+}
+.welcome{max-width:700px;margin:7vh auto 0;text-align:center;animation:fadein .45s ease}
+.welcome .big{
+  width:68px;height:68px;border-radius:20px;background:var(--accent-grad);
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:25px;
+  color:#fff;margin:0 auto 20px;letter-spacing:.5px;
+  box-shadow:0 16px 36px rgba(61,99,245,.26),inset 0 1px 0 rgba(255,255,255,.34);
+}
+.welcome h2{font-size:23px;font-weight:700;letter-spacing:-.2px;margin-bottom:9px;color:#121a2a}
+.welcome p{color:var(--dim);font-size:13.5px;line-height:1.8;max-width:530px;margin:0 auto 14px}
+.welcome-tip{
+  display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--dim2);
+  background:#f6f9ff;border:1px solid #e8eefb;border-radius:999px;padding:6px 14px;
+}
+.msg{display:flex;margin:0 auto 20px;gap:12px;max-width:900px;align-items:flex-start;animation:fadein .25s ease}
+.msg .avatar{
+  width:34px;height:34px;border-radius:11px;flex:none;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;letter-spacing:.2px;
+}
 .msg.user{flex-direction:row-reverse}
-.msg.user .avatar{background:var(--accent-grad);color:#fff}
-.msg.assistant .avatar{background:var(--card2);border:1px solid var(--border2);color:var(--accent)}
-.msg .bubble{max-width:min(760px,calc(100% - 60px));min-width:0}
-.msg.user .bubble{background:var(--bubble-user);color:#fff;border-radius:16px 16px 4px 16px;padding:11px 16px;font-size:14.5px;white-space:pre-wrap;word-break:break-word;box-shadow:0 4px 16px rgba(53,100,230,.28)}
-.msg.assistant .bubble{background:var(--card);border:1px solid var(--border);border-radius:4px 16px 16px 16px;padding:14px 18px;font-size:14.5px;word-break:break-word;overflow-wrap:break-word;color:#dfe6f5}
+.msg.user .avatar{
+  background:var(--bubble-user);color:#fff;box-shadow:0 5px 14px rgba(61,99,245,.22);
+}
+.msg.assistant .avatar{
+  background:var(--accent-soft);border:1px solid #d8e4ff;color:var(--accent);
+  box-shadow:var(--shadow-sm);
+}
+.msg .bubble{max-width:min(760px,calc(100% - 56px));min-width:0}
+.msg.user .bubble{
+  max-width:min(640px,calc(100% - 56px));
+  background:var(--bubble-user);color:#fff;border-radius:16px 16px 5px 16px;
+  padding:11px 16px;font-size:14.5px;white-space:pre-wrap;word-break:break-word;
+  box-shadow:0 8px 20px rgba(61,99,245,.18);overflow-wrap:anywhere;
+}
+.msg.assistant .bubble{
+  background:#fbfcff;border:1px solid #e8eef8;border-radius:5px 16px 16px 16px;
+  padding:14px 18px;font-size:14.5px;word-break:break-word;overflow-wrap:break-word;
+  color:var(--text-soft);box-shadow:0 2px 8px rgba(16,24,40,.03);
+}
 .msg.assistant .bubble p{margin:0 0 9px}
 .msg.assistant .bubble p:last-child{margin-bottom:0}
-.msg.assistant .bubble h2,.msg.assistant .bubble h3,.msg.assistant .bubble h4{margin:14px 0 7px;line-height:1.4}
-.msg.assistant .bubble h2{font-size:17px}.msg.assistant .bubble h3{font-size:15.5px}.msg.assistant .bubble h4{font-size:14.5px}
+.msg.assistant .bubble h2,.msg.assistant .bubble h3,.msg.assistant .bubble h4{
+  margin:15px 0 7px;line-height:1.4;color:var(--text);letter-spacing:-.1px;
+}
+.msg.assistant .bubble h2:first-child,.msg.assistant .bubble h3:first-child,.msg.assistant .bubble h4:first-child{margin-top:0}
+.msg.assistant .bubble h2{font-size:17.5px}
+.msg.assistant .bubble h3{font-size:15.5px}
+.msg.assistant .bubble h4{font-size:14.5px}
 .msg.assistant .bubble ul,.msg.assistant .bubble ol{margin:0 0 9px;padding-left:22px}
 .msg.assistant .bubble li{margin:3px 0}
-.msg.assistant .bubble code{font-family:var(--mono);font-size:.86em;background:var(--code-bg);border:1px solid var(--border);border-radius:5px;padding:1.5px 6px;color:#9ecbff}
-.msg.assistant .bubble pre{margin:10px 0;border-radius:10px;overflow:hidden;border:1px solid var(--border)}
-.msg.assistant .bubble pre .code-head{display:flex;justify-content:space-between;align-items:center;background:var(--card2);padding:6px 13px;font-size:12px;color:var(--dim);font-family:var(--mono)}
-.msg.assistant .bubble pre .code-head .lang{text-transform:uppercase;letter-spacing:.5px}
-.msg.assistant .bubble pre .copy-btn{background:none;border:1px solid var(--border2);color:var(--dim);border-radius:6px;padding:2px 10px;cursor:pointer;font-size:11.5px;font-family:inherit;transition:.15s}
-.msg.assistant .bubble pre .copy-btn:hover{color:#fff;border-color:var(--accent)}
-.msg.assistant .bubble pre code{display:block;padding:13px 15px;overflow-x:auto;background:var(--code-bg);border:none;border-radius:0;color:#d7e2f5;font-size:13px;line-height:1.6}
-.msg.assistant .bubble blockquote{border-left:3px solid var(--accent);padding:4px 0 4px 12px;margin:8px 0;color:var(--dim)}
-.msg.assistant .bubble strong{color:#fff}
-.thinking{margin:2px 0 10px;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:rgba(139,92,246,.05)}
-.thinking summary{cursor:pointer;padding:8px 13px;font-size:12.5px;color:var(--dim);display:flex;align-items:center;gap:8px;user-select:none;list-style:none}
+.msg.assistant .bubble code{
+  font-family:var(--mono);font-size:.86em;background:var(--accent-soft);
+  border:1px solid #dbe6fb;border-radius:6px;padding:1.5px 6px;color:#1d4ed8;
+}
+.msg.assistant .bubble pre{
+  margin:11px 0;border-radius:12px;overflow:hidden;border:1px solid var(--code-border);
+  background:var(--code-bg);box-shadow:var(--shadow-sm);
+}
+.msg.assistant .bubble pre .code-head{
+  display:flex;justify-content:space-between;align-items:center;
+  background:#f1f5fd;padding:7px 13px;font-size:11.5px;color:var(--dim);
+  font-family:var(--mono);border-bottom:1px solid var(--code-border);
+}
+.msg.assistant .bubble pre .code-head .lang{text-transform:uppercase;letter-spacing:.6px;font-weight:600}
+.msg.assistant .bubble pre .copy-btn{
+  background:#fff;border:1px solid var(--border2);color:var(--dim);border-radius:7px;
+  padding:3px 11px;cursor:pointer;font-size:11px;font-family:inherit;
+  transition:.15s;box-shadow:var(--shadow-sm);
+}
+.msg.assistant .bubble pre .copy-btn:hover{color:var(--accent);border-color:#b9c9f8;background:var(--accent-soft)}
+.msg.assistant .bubble pre code{
+  display:block;padding:13px 15px;overflow-x:auto;background:var(--code-bg);
+  border:none;border-radius:0;color:#26324a;font-size:12.8px;line-height:1.65;
+}
+.msg.assistant .bubble blockquote{
+  border-left:3px solid var(--accent);padding:7px 12px;margin:9px 0;
+  color:var(--dim);background:#f7faff;border-radius:0 8px 8px 0;
+}
+.msg.assistant .bubble strong{color:#0f172a;font-weight:700}
+.msg.assistant .bubble a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.thinking{
+  margin:2px 0 10px;border:1px solid #e7dffb;border-radius:11px;overflow:hidden;
+  background:linear-gradient(180deg,#fbf9ff,#f7f4ff);
+}
+.thinking summary{
+  cursor:pointer;padding:8px 13px;font-size:12.5px;font-weight:500;color:#6d5bd0;
+  display:flex;align-items:center;gap:8px;user-select:none;list-style:none;
+}
 .thinking summary::-webkit-details-marker{display:none}
-.thinking .think-body{padding:2px 13px 12px;color:var(--dim);font-size:13px;white-space:pre-wrap;word-break:break-word;border-top:1px dashed var(--border);max-height:300px;overflow-y:auto}
-.spin{display:inline-block;width:11px;height:11px;border:2px solid var(--border2);border-top-color:var(--accent2);border-radius:50%;animation:spin 0.8s linear infinite;flex:none}
-@keyframes spin{to{transform:rotate(360deg)}}
+.thinking summary:hover{background:rgba(124,92,245,.05)}
+.thinking .think-body{
+  padding:9px 13px 12px;color:#6f6888;font-size:12.8px;white-space:pre-wrap;
+  word-break:break-word;border-top:1px dashed #e3daf8;max-height:300px;overflow-y:auto;
+  line-height:1.75;
+}
+.thinking.live{border-color:#ddd0ff;box-shadow:0 0 0 3px rgba(124,92,245,.07)}
+.think-ico{font-size:12.5px;line-height:1;flex:none}
+
+/* ---------- 转圈动画 ---------- */
+/* 用 conic-gradient + mask 画的渐变圆环，转动匀速、无台阶；
+   animation-delay 由 JS 按时间相位设置，DOM 重建时不会从 0° 重新开始 */
+.spin{
+  display:inline-block;width:13px;height:13px;flex:none;border-radius:50%;
+  background:conic-gradient(from 90deg,
+    rgba(123,92,240,0) 0deg,rgba(123,92,240,.10) 70deg,
+    rgba(123,92,240,.45) 190deg,#7b5cf0 300deg,#4d7cff 360deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.6px),#000 calc(100% - 2.5px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 2.6px),#000 calc(100% - 2.5px));
+  animation:spin .85s linear infinite;
+  will-change:transform;
+}
+@supports not ((-webkit-mask:radial-gradient(#000,#000)) or (mask:radial-gradient(#000,#000))){
+  .spin{
+    background:none;border:2px solid #e2e8f6;border-top-color:var(--accent2);
+    border-right-color:var(--accent2);
+  }
+}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.think-live{
+  display:inline-flex;align-items:center;gap:1px;color:#5b4bc4;font-weight:600;
+  letter-spacing:.2px;
+}
+.think-dots{
+  display:inline-flex;align-items:flex-end;gap:2.5px;height:13px;
+  padding-bottom:4px;margin-left:1px;
+}
+.think-dots i{
+  display:block;width:3px;height:3px;border-radius:50%;background:#7b5cf0;
+  opacity:.22;animation:thinkdot 1.15s ease-in-out infinite;
+}
+.think-dots i:nth-child(2){animation-delay:.14s}
+.think-dots i:nth-child(3){animation-delay:.28s}
+@keyframes thinkdot{
+  0%,70%,100%{opacity:.2;transform:translateY(0) scale(.8)}
+  35%{opacity:1;transform:translateY(-2px) scale(1)}
+}
 @keyframes fadein{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-.state-tag{font-size:11.5px;color:var(--dim2);margin-top:7px;display:flex;align-items:center;gap:7px}
+.state-tag{
+  font-size:11.5px;color:var(--dim2);margin-top:8px;
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+}
 .state-tag .spin{margin-right:2px}
-.err-text{color:var(--err)}
-.notice{margin:0 26px 10px;padding:9px 15px;border-radius:var(--radius-sm);background:rgba(255,180,84,.09);border:1px solid rgba(255,180,84,.35);color:var(--warn);font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:12px}
-.notice.err{background:rgba(255,107,107,.09);border-color:rgba(255,107,107,.35);color:var(--err)}
-.notice button{background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:2px 10px;font-size:12px;cursor:pointer;font-family:inherit}
-.notice button:hover{opacity:.8}
-.input-bar{flex:none;padding:12px 26px 6px;display:flex;gap:10px;align-items:flex-end}
-.input-wrap{flex:1;display:flex;background:var(--card);border:1px solid var(--border2);border-radius:16px;align-items:flex-end;transition:border-color .15s;min-width:0}
-.input-wrap:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,140,255,.12)}
-.input-wrap textarea{flex:1;background:none;border:none;outline:none;color:var(--text);font-family:inherit;font-size:14.5px;line-height:1.6;padding:11px 15px;resize:none;max-height:320px;min-height:44px;scrollbar-width:none;-ms-overflow-style:none}
+.err-text{color:var(--err);font-size:13.5px}
+.notice{
+  margin:0 30px 10px;padding:10px 14px;border-radius:12px;
+  background:#fff8eb;border:1px solid #f4d7a4;color:#9a5b00;font-size:12.5px;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  box-shadow:var(--shadow-sm);
+}
+.notice.err{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+.notice-btns{display:flex;gap:8px;flex:none;align-items:center}
+.notice button{
+  background:#fff;border:1px solid currentColor;color:inherit;border-radius:7px;
+  padding:3px 11px;font-size:11.5px;cursor:pointer;font-family:inherit;flex:none;
+  white-space:nowrap;
+}
+.notice button:hover{opacity:.78}
+.input-bar{
+  flex:none;padding:10px 30px 0;display:flex;gap:10px;align-items:flex-end;
+  background:linear-gradient(180deg,rgba(255,255,255,0),#fff 42%);
+}
+.input-wrap{
+  flex:1;display:flex;background:#fff;border:1.5px solid var(--border2);
+  border-radius:18px;align-items:flex-end;min-width:0;
+  padding:3px 4px 3px 3px;
+  transition:border-color .18s,box-shadow .18s;
+  box-shadow:0 6px 20px rgba(16,24,40,.05);
+}
+.input-wrap:focus-within{
+  border-color:var(--accent);
+  box-shadow:0 0 0 4px rgba(61,99,245,.10),0 8px 24px rgba(16,24,40,.06);
+}
+.input-wrap textarea{
+  flex:1;background:none;border:none;outline:none;color:var(--text);
+  font-family:inherit;font-size:14.5px;line-height:1.6;padding:10px 13px;
+  resize:none;max-height:300px;min-height:42px;
+  scrollbar-width:none;-ms-overflow-style:none;caret-color:var(--accent);
+}
+.input-wrap textarea::placeholder{color:#a3aec0}
 .input-wrap textarea::-webkit-scrollbar{display:none;width:0}
-.input-wrap .opt{display:flex;align-items:center;gap:6px;padding:0 12px;color:var(--dim);font-size:12px;border-left:1px solid var(--border);align-self:center;flex:none}
-.input-wrap .opt select{background:var(--code-bg);color:var(--text);border:1px solid var(--border2);border-radius:7px;padding:3px 6px;font-size:12px;font-family:inherit;outline:none}
-.send-btn{flex:none;height:44px;padding:0 22px;border-radius:14px;border:none;background:var(--accent-grad);color:#fff;font-size:14.5px;font-weight:600;cursor:pointer;font-family:inherit;box-shadow:0 4px 16px rgba(91,140,255,.3);transition:.15s}
-.send-btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
-.send-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;filter:none}
-.stop-btn{flex:none;height:44px;padding:0 18px;border-radius:14px;border:1px solid var(--err);background:rgba(255,107,107,.08);color:var(--err);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:.15s}
-.stop-btn:hover{background:rgba(255,107,107,.16)}
-.disclaimer{flex:none;text-align:center;font-size:11px;color:var(--dim2);padding:7px 0 9px}
+.input-wrap .opt{
+  display:flex;align-items:center;gap:6px;padding:0 9px 0 11px;
+  color:var(--dim2);font-size:11.5px;border-left:1px solid #edf1f8;
+  align-self:center;flex:none;white-space:nowrap;
+}
+.input-wrap .opt input[type=number]{
+  width:64px;background:#f6f8fd;color:var(--text-soft);border:1px solid var(--border2);
+  border-radius:8px;padding:4px 5px;font-size:11.5px;outline:none;text-align:center;
+  font-family:inherit;cursor:text;
+  -moz-appearance:textfield;appearance:textfield;
+}
+.input-wrap .opt input[type=number]:focus{border-color:var(--accent)}
+.input-wrap .opt input[type=number]::-webkit-outer-spin-button,
+.input-wrap .opt input[type=number]::-webkit-inner-spin-button{
+  -webkit-appearance:none;margin:0;
+}
+.send-btn{
+  flex:none;height:44px;padding:0 22px;border-radius:14px;border:none;
+  background:var(--accent-grad);color:#fff;font-size:14px;font-weight:600;
+  letter-spacing:.3px;cursor:pointer;
+  box-shadow:0 8px 20px rgba(61,99,245,.24);
+  transition:transform .15s,box-shadow .15s,filter .15s;
+}
+.send-btn:hover{transform:translateY(-1px);filter:brightness(1.04);box-shadow:0 11px 26px rgba(61,99,245,.30)}
+.send-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;filter:none;box-shadow:none}
+.stop-btn{
+  flex:none;height:44px;padding:0 18px;border-radius:14px;
+  border:1.5px solid #fecaca;background:#fff5f5;color:#dc2626;
+  font-size:13.5px;font-weight:600;cursor:pointer;transition:.15s;
+}
+.stop-btn:hover{background:#ffecec;border-color:#fca5a5}
+.disclaimer{flex:none;text-align:center;font-size:10.5px;color:var(--dim2);padding:8px 0 10px}
 
 /* ---------- 响应式 ---------- */
-@media (max-width:920px){
-  .app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);border:none}
-  .side{flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px 14px;gap:10px;border-right:none;border-bottom:1px solid var(--border);overflow:visible}
-  .brand{flex:1;min-width:180px;padding:0}
-  .logo{width:38px;height:38px;font-size:15px}
-  .card{flex:1;min-width:150px;padding:10px 12px}
-  .card-title{margin-bottom:6px}
-  .side-actions{flex:none}
+@media (max-width:980px){
+  .app{
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);
+    width:100%;height:100vh;height:100dvh;max-width:none;margin:0;
+    border:none;border-radius:0;box-shadow:none;
+  }
+  .side{
+    flex-direction:row;flex-wrap:wrap;align-items:center;
+    padding:10px 14px;gap:10px 12px;overflow:visible;
+    width:100%;max-width:100%;min-width:0;
+    border-right:none;border-bottom:1px solid var(--border);background:#f9fbff;
+  }
+  .brand{flex:1 1 auto;padding:0;min-width:0}
+  .logo{width:38px;height:38px;border-radius:11px;font-size:15px}
+  .brand h1{font-size:15px}
+  .brand .sub{font-size:10.5px;margin-top:2px}
+  .side-actions{flex:0 0 auto;margin:0}
+  .side-actions .btn{height:36px;padding:0 13px;font-size:12.5px}
+  .side-cards{
+    display:flex;flex-direction:row;gap:8px;width:100%;max-width:100%;min-width:0;order:3;
+    overflow-x:auto;padding-bottom:2px;scrollbar-width:none;
+    scroll-snap-type:x proximity;
+    -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 20px),transparent 100%);
+    mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 20px),transparent 100%);
+  }
+  .side-cards::-webkit-scrollbar{display:none}
+  .card{flex:0 0 210px;padding:10px 12px;border-radius:12px;box-shadow:none;scroll-snap-align:start}
+  .card-title{font-size:10.5px;margin-bottom:6px;letter-spacing:.4px}
+  .row{font-size:11.5px;padding:2.5px 0}
+  .row > span:last-child{max-width:112px}
+  .server-state{padding:5px 8px;margin-bottom:5px;font-size:11.5px;border-radius:8px}
+  .meter{height:6px;margin:2px 0 6px}
   .foot{display:none}
-  .chat-head{padding:12px 16px 10px}
-  .msgs{padding:16px 14px 6px}
-  .input-bar{padding:10px 14px 4px}
+  .chat-head{padding:13px 16px 11px}
+  .chat-title{font-size:15.5px}
+  .chat-meta{font-size:10.5px;margin-top:2px}
+  .head-status{padding:4px 9px;font-size:11px}
+  .msgs{padding:18px 14px 4px}
+  .msg{max-width:none;margin-bottom:16px;gap:9px}
+  .msg .avatar{width:32px;height:32px;border-radius:10px;font-size:12px}
   .msg .bubble{max-width:calc(100% - 48px)}
-  .welcome{margin-top:4vh}
+  .msg.user .bubble{max-width:calc(100% - 48px)}
+  .input-bar{padding:8px 14px 0;gap:8px}
+  .input-wrap textarea{min-height:40px;font-size:14px;padding:9px 12px}
+  .send-btn,.stop-btn{height:42px;font-size:13.5px}
+  .send-btn{padding:0 17px}
+  .stop-btn{padding:0 14px}
+  .disclaimer{font-size:10px;padding:6px 0 8px}
+  .notice{margin:0 14px 8px}
+  .welcome{margin-top:4vh;max-width:560px}
+  .welcome .big{width:60px;height:60px;border-radius:18px;font-size:22px;margin-bottom:16px}
+  .welcome h2{font-size:20px}
+  .welcome p{font-size:12.5px;margin-bottom:14px}
+}
+@media (max-width:620px){
+  .brand .sub{display:none}
+  .side-actions .btn{height:34px;padding:0 11px;font-size:12px}
+  .card{flex-basis:192px}
+  .head-status{display:none}
+  .welcome h2{font-size:19px}
+  .welcome p br{display:none}
+  .input-wrap .opt{padding:0 7px}
+  .input-wrap .opt .opt-label{display:none}
+  .msg.assistant .bubble{padding:12px 14px}
+  .msg.assistant .bubble pre code{font-size:12.2px;padding:11px 12px}
+}
+@media (max-width:420px){
+  .send-btn{padding:0 14px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important;
+  }
 }
 </style>
 </head>
@@ -143,35 +475,37 @@ body{
       <div class="logo">AI</div>
       <div>
         <h1>局域网 AI 助手</h1>
-        <div class="sub">DeepSeek · 离线运行 · 单用户轮流对话</div>
+        <div class="sub">本地模型 · 离线运行 · 轮流对话</div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-title">服务器</div>
-      <div class="row"><span>状态</span><span><span class="dot" id="srvDot"></span>&nbsp;<span id="srvState">连接中…</span></span></div>
-      <div class="row"><span>访问地址</span><span id="srvAddr">-</span></div>
-      <div class="row"><span>模型</span><span id="srvModel">DeepSeek 1.5B</span></div>
-      <div class="row"><span>运行时长</span><span id="srvUptime">-</span></div>
-    </div>
+    <div class="side-cards">
+      <div class="card server-card">
+        <div class="card-title">服务器</div>
+        <div class="server-state"><span class="dot" id="srvDot"></span><span id="srvState">连接中…</span><span class="server-state-hint">本机运行</span></div>
+        <div class="row"><span>访问地址</span><span id="srvAddr">-</span></div>
+        <div class="row"><span>模型</span><span id="srvModel">本地模型</span></div>
+        <div class="row"><span>运行时长</span><span id="srvUptime">-</span></div>
+      </div>
 
-    <div class="card">
-      <div class="card-title">上下文窗口 <span class="hint">本轮对话</span></div>
-      <div class="meter"><div class="meter-fill" id="ctxFill"></div></div>
-      <div class="row"><span>已用(约) / 总量</span><span id="ctxUsed">-</span></div>
-      <div class="row"><span>剩余可用</span><span id="ctxLeft">-</span></div>
-    </div>
+      <div class="card" title="上下文窗口大小；提问装满后需要开启新对话，回答在写满窗口时会自动截断">
+        <div class="card-title">上下文窗口 <span class="hint">本轮对话</span></div>
+        <div class="meter"><div class="meter-fill" id="ctxFill"></div></div>
+        <div class="row"><span>已用(约) / 窗口</span><span id="ctxUsed">-</span></div>
+        <div class="row"><span>剩余可用</span><span id="ctxLeft">-</span></div>
+      </div>
 
-    <div class="card">
-      <div class="card-title">对话队列</div>
-      <div class="row"><span>你的状态</span><span id="queueState" class="badge">空闲</span></div>
-      <div class="row"><span>排队人数</span><span id="queueLen">0</span></div>
-      <div class="row"><span>生成速度</span><span id="genSpeed">-</span></div>
+      <div class="card">
+        <div class="card-title">对话队列</div>
+        <div class="row"><span>你的状态</span><span id="queueState" class="badge">空闲</span></div>
+        <div class="row"><span>排队人数</span><span id="queueLen">0</span></div>
+        <div class="row"><span>生成速度</span><span id="genSpeed">-</span></div>
+      </div>
     </div>
 
     <div class="side-actions">
-      <button id="btnNew" title="清空当前浏览器中的对话记录">＋ 新对话</button>
-      <button id="btnExport" title="将对话记录保存为文本文件">⬇ 导出</button>
+      <button class="btn btn-primary" id="btnNew" title="清空当前浏览器中的对话记录，并重置上下文">＋ 新对话</button>
+      <button class="btn btn-ghost" id="btnExport" title="将对话记录保存为文本文件">⬇ 导出</button>
     </div>
 
     <div class="foot">模型在本机运行，内容不出局域网<br>对话记录仅保存在您的浏览器中</div>
@@ -180,24 +514,23 @@ body{
   <!-- 聊天区 -->
   <main class="chat">
     <header class="chat-head">
-      <div class="chat-title">对话</div>
-      <div class="chat-meta"><span id="histLen">0</span> 条消息 · 历史保存在本浏览器</div>
+      <div class="chat-head-main">
+        <div class="chat-title">对话</div>
+        <div class="chat-meta"><span id="histLen">0</span> 条消息 · 历史保存在本浏览器</div>
+      </div>
+      <div class="head-status" id="headStatus"><span class="dot" id="headDot"></span><span id="headState">连接中…</span></div>
     </header>
 
     <div class="msgs" id="msgs"></div>
 
-    <div class="notice" id="notice" hidden></div>
+    <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
 
     <div class="input-bar">
       <div class="input-wrap">
-        <textarea id="input" rows="1" placeholder="输入消息，Enter 发送，Shift + Enter 换行"></textarea>
-        <div class="opt">输出
-          <select id="maxTok" title="单次回答最大长度">
-            <option value="512">512</option>
-            <option value="1024">1024</option>
-            <option value="2048" selected>2048</option>
-            <option value="4096">4096</option>
-          </select>
+        <textarea id="input" rows="1" title="Enter 发送，Shift + Enter 换行" placeholder="输入消息，Enter 发送，Shift + Enter 换行"></textarea>
+        <div class="opt"><span class="opt-label">输出</span>
+          <input id="maxTok" type="number" min="1" max="1000000" step="1" value="2048"
+                 title="单次回答最大长度（tokens）；上下文满了会被自动截断">
         </div>
       </div>
       <button class="send-btn" id="btnSend">发送</button>
@@ -230,38 +563,69 @@ let serverInfo = { llama_ok:false, ctx_size:4096, n_past:0, ips:[], port:0, upti
 let serverOnline = false;
 let stopRequested = false;
 
+// 服务器配置（系统提示词、上下文大小，由 /api/config 提供）
+let apiCfg = { system_prompt:'', ctx_size:4096 };
+let apiCfgReady = null;
+
 // ---------- 工具 ----------
 function esc(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function fmtTime(sec){ sec=Math.max(0,Math.round(sec)); const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60; return h>0?`${h}时${m}分`:m>0?`${m}分${s}秒`:`${s}秒`; }
 function estTokens(s){ let cjk=0,other=0; for(const ch of s){ const cp=ch.codePointAt(0); if(cp>=0x4e00&&cp<=0x9fff) cjk++; else other++; } return Math.max(1, cjk + Math.floor(other/4)); }
 
+// 转圈动画：与 CSS 中 .spin 的 animation-duration 保持一致（毫秒）。
+// 用负的 animation-delay 对齐时间相位 —— 即使 DOM 被重建，圆环也会从“当前角度”继续转，
+// 而不会每次刷新都跳回 0°，动画因此始终是连续的。
+const SPIN_DUR = 850;
+function spinTag(){
+  const phase = Math.round(performance.now() % SPIN_DUR);
+  return '<span class="spin" style="animation-delay:-' + phase + 'ms"></span>';
+}
+function stateTag(html){ return '<div class="state-tag">' + spinTag() + ' ' + html + '</div>'; }
+
+const THINK_TAG_RE = /<\s*\/?\s*(?:thinking|think|深度思考|思考)\s*>/gi;
 function stripThinkingFrom(content){
-  content = content.replace(/<\s*(think|思考|thinking)\s*>[\s\S]*?<\s*\/\s*(think|思考|thinking)\s*>/gi, '');
-  content = content.replace(/<\s*(think|思考|thinking)\s*>[\s\S]*$/gi, '');
+  content = content.replace(/<\s*(?:thinking|think|深度思考|思考)\s*>[\s\S]*?<\s*\/\s*(?:thinking|think|深度思考|思考)\s*>/gi, '');
+  content = content.replace(/<\s*(?:thinking|think|深度思考|思考)\s*>[\s\S]*$/gi, '');
+  content = content.replace(/<\s*\/\s*(?:thinking|think|深度思考|思考)\s*>/gi, ''); // 残留的结束标签
   return content;
 }
 
+// 提示词可用的 token 上限 = 整个上下文窗口（不为输出预留；生成到满由引擎截断）
+function promptBudget(){
+  return +apiCfg.ctx_size || 4096;
+}
+
+// “输出”输入框：最大输出长度完全由用户决定，默认 2048
+const MAX_OUT_LIMIT = 1000000;
+function maxTokValue(){
+  const v = parseInt($('#maxTok').value, 10);
+  if (!isFinite(v) || v < 1) return 2048;
+  return Math.min(v, MAX_OUT_LIMIT);
+}
+function normalizeMaxTok(){
+  $('#maxTok').value = String(maxTokValue());
+}
+
 function localCtxEstimate(){
-  let tot = 90; // 系统提示
+  let tot = estTokens(apiCfg.system_prompt || '');
   for (const h of history) tot += estTokens(stripThinkingFrom(h.content));
   return tot;
 }
 
 function splitThinking(text){
   const parts = [];
-  const re = /<\s*\/?\s*(think|思考|thinking)\s*>/gi;
+  const re = new RegExp(THINK_TAG_RE.source, 'gi');
   let open = false, last = 0, m;
-  const flush = (end, isThink) => {
-    const seg = text.slice(last, end);
-    if (seg) parts.push({ t: isThink ? 'think' : 'text', c: seg });
-    last = end;
-  };
+  const push = (s, isThink) => { if (s) parts.push({ t: isThink ? 'think' : 'text', c: s }); };
   while ((m = re.exec(text)) !== null) {
     const isClose = /^\s*<\s*\//.test(m[0]);
-    if (!isClose && !open) { flush(m.index, false); open = true; last = m.index + m[0].length; }
-    else if (isClose && open) { flush(m.index, true); open = false; last = m.index + m[0].length; }
+    const idx = m.index;
+    if (!isClose && !open) { push(text.slice(last, idx), false); open = true; }
+    else if (isClose && open) { push(text.slice(last, idx), true); open = false; }
+    else { push(text.slice(last, idx), open); } // 多余/错配的标签：丢掉标签，保留正文
+    last = idx + m[0].length;
   }
-  flush(text.length, open);
+  push(text.slice(last), open);
   return { parts, thinkingOpen: open };
 }
 
@@ -337,20 +701,52 @@ function msgEl(role, text){
   return el;
 }
 
-function renderAssistant(text){
-  const { parts, thinkingOpen } = splitThinking(text);
+function renderParts(parts, thinkingOpen){
   let html = '';
-  for (const p of parts) {
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
     if (p.t === 'think') {
-      const live = thinkingOpen && p === parts[parts.length - 1];
-      html += '<details class="thinking"' + (live ? ' open' : '') + '>' +
-              '<summary>' + (live ? '<span class="spin"></span> 正在思考…' : '🧠 已深度思考（点击展开）') + '</summary>' +
-              '<div class="think-body">' + esc(p.c) + '</div></details>';
+      const live = thinkingOpen && i === parts.length - 1;
+      const body = p.c.replace(/\s+$/, ''); // 去掉思考末尾的空白字符
+      html += '<div class="blk blk-think">' +
+        '<details class="thinking' + (live ? ' live' : '') + '"' + (live ? ' open' : '') + '>' +
+        '<summary>' + (live
+          ? spinTag() + '<span class="think-live">正在思考<span class="think-dots"><i></i><i></i><i></i></span></span>'
+          : '<span class="think-ico">🧠</span>已深度思考（点击展开）') +
+        '</summary><div class="think-body">' + esc(body) + '</div></details></div>';
     } else {
-      html += renderMd(p.c);
+      html += '<div class="blk blk-text">' + renderMd(p.c) + '</div>';
     }
   }
   return html;
+}
+
+function renderAssistant(text){
+  const { parts, thinkingOpen } = splitThinking(text);
+  return renderParts(parts, thinkingOpen);
+}
+
+// 生成中的增量渲染：结构不变时只更新内容，
+// 让 <details> 与里面的转圈 DOM 保持不变，动画不会因为每 350ms 重建而“卡顿”
+function updateAssistantLive(bubble, text){
+  const { parts, thinkingOpen } = splitThinking(text);
+  const sig = parts.map(p => p.t === 'think' ? 'T' : 'X').join('') + (thinkingOpen ? '*' : '');
+  const blocks = Array.prototype.filter.call(bubble.children,
+    el => el.classList && el.classList.contains('blk'));
+  if (bubble._sig !== sig || blocks.length !== parts.length) {
+    bubble._sig = sig;
+    bubble.innerHTML = renderParts(parts, thinkingOpen);
+    return;
+  }
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i].t === 'think') {
+      const body = blocks[i].querySelector('.think-body');
+      const t = parts[i].c.replace(/\s+$/, '');
+      if (body && body.textContent !== t) body.textContent = t;
+    } else {
+      blocks[i].innerHTML = renderMd(parts[i].c);
+    }
+  }
 }
 
 function autoscroll(){
@@ -369,14 +765,9 @@ function renderAll(){
   if (history.length === 0) {
     m.innerHTML = '<div class="welcome">' +
       '<div class="big">AI</div><h2>你好，我是本地运行的 AI 助手</h2>' +
-      '<p>模型 DeepSeek 正在这台电脑上运行，所有内容都不出局域网。<br>我可以回答问题、写代码、解释概念……</p>' +
-      '<div class="chips">' +
-      '<button class="chip">用 Python 写一个批量重命名文件的脚本</button>' +
-      '<button class="chip">用 Python 抓取一个网页的标题</button>' +
-      '<button class="chip">解释一下什么是递归</button>' +
-      '<button class="chip">用 Python 写一个贪吃蛇小游戏</button>' +
-      '</div></div>';
-    m.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { $('#input').value = c.textContent; sendMsg(); }));
+      '<p>模型正在这台电脑上离线运行，所有内容都不出局域网。<br>在下方输入框写下你的问题，Enter 发送，Shift + Enter 换行。</p>' +
+      '<div class="welcome-tip">上下文用满后，需要点「＋ 新对话」重新开始</div>' +
+      '</div>';
   } else {
     for (const h of history) m.appendChild(msgEl(h.role, h.content));
   }
@@ -385,20 +776,24 @@ function renderAll(){
 
 // ---------- 提示条 ----------
 let noticeTimer = null;
-function showNotice(text, isErr){
+function showNotice(text, isErr, action){
   const n = $('#notice');
-  n.innerHTML = '<span>' + esc(text) + '</span><button>知道了</button>';
+  n.innerHTML = '<span>' + esc(text) + '</span><span class="notice-btns">' +
+    (action ? '<button data-act="run">' + esc(action.label) + '</button>' : '') +
+    '<button data-act="dismiss">知道了</button></span>';
   n.className = 'notice' + (isErr ? ' err' : '');
   n.hidden = false;
-  n.querySelector('button').onclick = () => n.hidden = true;
+  const runBtn = n.querySelector('[data-act="run"]');
+  if (runBtn) runBtn.onclick = () => { n.hidden = true; try { action.fn(); } catch(e) {} };
+  n.querySelector('[data-act="dismiss"]').onclick = () => { n.hidden = true; };
   clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => { n.hidden = true; }, 8000);
+  noticeTimer = setTimeout(() => { n.hidden = true; }, 10000);
 }
 
 // ---------- 发送 ----------
+// 系统提示词由服务器从 config.ini 读取并统一注入，这里只发送对话历史
 function buildPayload(){
-  const sys = { role: 'system', content: '你是一个运行在用户本地电脑上的 AI 助手（DeepSeek）。请优先使用中文回答（除非用户使用其他语言）。你擅长编写代码，尤其是 Python：写代码时给出完整、可直接运行的代码块并附简短说明。回答应清晰、准确、有条理。' };
-  const msgs = [sys];
+  const msgs = [];
   for (const h of history) {
     let content = h.content;
     if (h.role === 'assistant') {
@@ -410,10 +805,23 @@ function buildPayload(){
   return msgs;
 }
 
+// 上下文已满时的统一提示（只允许通过“新对话”重置）
+function contextFullNotice(msg){
+  showNotice(msg || '上下文已满，无法继续本轮对话。请开启新对话后重新开始。', true,
+    { label: '＋ 新对话', fn: () => newConversation(true) });
+}
+
 async function sendMsg(){
   const text = $('#input').value.trim();
   if (!text || busy) return;
   if (text.length > 20000) { showNotice('消息过长，请缩短后再发送', true); return; }
+  if (apiCfgReady) { try { await apiCfgReady; } catch(e) {} }
+
+  // 上下文已满（提示词本身装不下）：直接拒绝发送，不压缩、不移动历史
+  if (localCtxEstimate() + estTokens(text) >= promptBudget()) {
+    contextFullNotice('上下文已满，本条消息未发送。为完整保留对话，不会自动压缩或移动历史；请开启新对话后重新开始。');
+    return;
+  }
 
   busy = true;
   stopRequested = false;
@@ -430,7 +838,7 @@ async function sendMsg(){
   const placeholder = msgEl('assistant', '');
   $('#msgs').appendChild(placeholder);
   const bubble = placeholder.querySelector('.bubble');
-  bubble.innerHTML = '<div class="state-tag"><span class="spin"></span> 正在提交…</div>';
+  bubble.innerHTML = stateTag('正在提交…');
   autoscroll();
 
   let resp;
@@ -438,7 +846,7 @@ async function sendMsg(){
     resp = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ client: clientId, messages: buildPayload(), max_tokens: +$('#maxTok').value || 2048 })
+      body: JSON.stringify({ client: clientId, messages: buildPayload(), max_tokens: maxTokValue() })
     });
   } catch(e) {
     finishWithError('无法连接服务器，请检查服务是否在运行', bubble);
@@ -447,13 +855,26 @@ async function sendMsg(){
   let data;
   try { data = await resp.json(); } catch(e) { finishWithError('服务器响应异常', bubble); return; }
   if (!resp.ok || data.error) {
+    if (data && data.context_full) {
+      // 服务器判定上下文已满：撤回本轮消息，保留输入内容，只提示开启新对话
+      history.pop();
+      saveHist();
+      renderAll();
+      $('#input').value = text;
+      autoGrow();
+      busy = false; ticket = null;
+      sessionStorage.removeItem(SS_TICKET);
+      setBusyUI(false);
+      contextFullNotice(data.error);
+      return;
+    }
     finishWithError(data.error || '请求失败', bubble);
     return;
   }
   ticket = data.ticket;
   sessionStorage.setItem(SS_TICKET, ticket);
-  if (data.position > 0) bubble.innerHTML = '<div class="state-tag"><span class="spin"></span> 排队中 · 第 ' + (data.position) + ' 位</div>';
-  else bubble.innerHTML = '<div class="state-tag"><span class="spin"></span> 正在准备…</div>';
+  if (data.position > 0) bubble.innerHTML = stateTag('排队中 · 第 ' + (data.position) + ' 位');
+  else bubble.innerHTML = stateTag('正在准备…');
   pollResult(bubble);
 }
 
@@ -494,13 +915,18 @@ async function pollResult(bubble){
   }
   const st = data.state;
   if (st === 'queued') {
-    bubble.innerHTML = '<div class="state-tag"><span class="spin"></span> 排队中' +
-      (data.position > 0 ? ' · 前面还有 ' + data.position + ' 位' : ' · 马上轮到您') + '</div>';
+    bubble.innerHTML = stateTag('排队中' +
+      (data.position > 0 ? ' · 前面还有 ' + data.position + ' 位' : ' · 马上轮到您'));
     setTimeout(() => pollResult(bubble), 1200);
     return;
   }
   if (st === 'generating') {
-    bubble.innerHTML = renderAssistant(data.text || '');
+    const text = data.text || '';
+    if (!text) {
+      bubble.innerHTML = stateTag('正在思考…');
+    } else {
+      updateAssistantLive(bubble, text);
+    }
     autoscroll();
     setTimeout(() => pollResult(bubble), 350);
     return;
@@ -510,20 +936,21 @@ async function pollResult(bubble){
     let tag = '用时 ' + Math.round(data.elapsed_s || 0) + 's';
     if (data.prompt_tokens) tag += ' · 输入 ' + Math.round(data.prompt_tokens) + ' tokens';
     if (data.completion_tokens) tag += ' · 输出 ' + Math.round(data.completion_tokens) + ' tokens';
-    if (data.truncated) tag += ' · ⚠ 已达最大长度';
+    if (data.truncated) tag += ' · ⚠ 已达上限';
+    bubble._sig = null;
     bubble.innerHTML = renderAssistant(text) + '<div class="state-tag">' + tag + '</div>';
     history.push({ role: 'assistant', content: text });
     saveHist();
     busy = false; ticket = null;
     sessionStorage.removeItem(SS_TICKET);
     setBusyUI(false);
-    if (data.trimmed) showNotice('对话较长，较早的 ' + data.removed + ' 条消息已超出上下文被自动省略');
-    if (data.truncated) showNotice('回答达到最大输出长度被截断，可在输入框右侧增大“输出”长度后继续追问');
+    if (data.truncated) showNotice('回答被截断：已达到输出上限或上下文已满。可调整“输出”长度，或开启新对话后继续。');
     autoscroll();
     return;
   }
   if (st === 'cancelled') {
     const text = data.text || '';
+    bubble._sig = null;
     bubble.innerHTML = renderAssistant(text) + '<div class="state-tag">⏹ 已停止生成</div>';
     if (text.trim()) { history.push({ role: 'assistant', content: text }); saveHist(); }
     busy = false; ticket = null;
@@ -531,11 +958,12 @@ async function pollResult(bubble){
     setBusyUI(false);
     return;
   }
-  // error
+  // error（含服务器端的上下文已满拒绝）
   bubble.innerHTML = '<span class="err-text">⚠ ' + esc(data.error || '生成失败') + '</span>';
   busy = false; ticket = null;
   sessionStorage.removeItem(SS_TICKET);
   setBusyUI(false);
+  if (data.context_full) contextFullNotice(data.error);
 }
 
 // ---------- 停止 ----------
@@ -545,6 +973,30 @@ async function stopGen(){
   try {
     await fetch('/api/cancel', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ticket }) });
   } catch(e) {}
+}
+
+// ---------- 配置与上下文 ----------
+async function loadConfig(){
+  try {
+    const r = await fetch('/api/config', { cache: 'no-store' });
+    const d = await r.json();
+    if (d && typeof d === 'object') apiCfg = Object.assign(apiCfg, d);
+  } catch(e) {}
+  updateCtxMeter();
+  return apiCfg;
+}
+
+function updateCtxMeter(){
+  const ctx = promptBudget();
+  const used = localCtxEstimate();
+  const pct = ctx > 0 ? Math.min(100, used / ctx * 100) : 100;
+  const fill = $('#ctxFill');
+  fill.style.width = pct.toFixed(1) + '%';
+  fill.className = 'meter-fill' + (pct > 80 ? ' warn' : '');
+  $('#ctxUsed').textContent = used.toLocaleString() + ' / ' + ctx.toLocaleString();
+  $('#ctxLeft').textContent = used >= ctx
+    ? '已满 · 请新开对话'
+    : (ctx - used).toLocaleString() + ' tokens';
 }
 
 // ---------- 服务器状态轮询 ----------
@@ -558,17 +1010,14 @@ async function pollStatus(){
     $('#srvState').textContent = d.llama_ok ? '运行中' : '引擎异常';
     if (d.ips && d.ips.length) $('#srvAddr').textContent = d.ips[0] + ':' + d.port;
     else $('#srvAddr').textContent = '127.0.0.1:' + d.port;
-    $('#srvModel').textContent = (d.model || 'DeepSeek').replace(/\.gguf$/i,'').slice(0,40);
+    $('#srvModel').textContent = (d.model || '本地模型').replace(/\.gguf$/i,'').slice(0,40);
     $('#srvUptime').textContent = fmtTime(d.uptime_s);
+    $('#headStatus').classList.toggle('offline', !d.llama_ok);
+    $('#headDot').className = 'dot ' + (d.llama_ok ? 'ok' : '');
+    $('#headState').textContent = d.llama_ok ? '服务在线' : '引擎异常';
 
-    const ctx = d.ctx_size || 4096;
-    const used = localCtxEstimate();
-    const pct = Math.min(100, used / ctx * 100);
-    const fill = $('#ctxFill');
-    fill.style.width = pct.toFixed(1) + '%';
-    fill.className = 'meter-fill' + (pct > 80 ? ' warn' : '');
-    $('#ctxUsed').textContent = used.toLocaleString() + ' / ' + ctx.toLocaleString();
-    $('#ctxLeft').textContent = Math.max(0, ctx - used).toLocaleString() + ' tokens';
+    if (d.ctx_size) apiCfg.ctx_size = +d.ctx_size;
+    updateCtxMeter();
 
     // 队列状态（完全由服务器数据驱动，任何人生成时都会实时刷新）
     const pos = d.your_position;
@@ -603,6 +1052,9 @@ async function pollStatus(){
     serverOnline = false;
     $('#srvDot').className = 'dot';
     $('#srvState').textContent = '已断开';
+    $('#headStatus').classList.add('offline');
+    $('#headDot').className = 'dot';
+    $('#headState').textContent = '已断开';
   }
 }
 
@@ -617,8 +1069,23 @@ function resumeIfNeeded(){
   const placeholder = msgEl('assistant', '');
   $('#msgs').appendChild(placeholder);
   const bubble = placeholder.querySelector('.bubble');
-  bubble.innerHTML = '<div class="state-tag"><span class="spin"></span> 正在恢复会话…</div>';
+  bubble.innerHTML = stateTag('正在恢复会话…');
   pollResult(bubble);
+}
+
+// 开启新对话：清空历史 = 重置上下文（上下文已满是唯一出路）
+function newConversation(skipConfirm){
+  if (busy) { showNotice('请先停止当前生成，再开启新对话', true); return; }
+  if (history.length === 0) { $('#input').focus(); return; }
+  if (!skipConfirm && !confirm('开始新对话？当前浏览器中的聊天记录将被清空。')) return;
+  history = [];
+  ticket = null;
+  stopRequested = false;
+  sessionStorage.removeItem(SS_TICKET);
+  saveHist();
+  renderAll();
+  updateCtxMeter();
+  $('#input').focus();
 }
 
 // ---------- 其他 ----------
@@ -628,19 +1095,22 @@ function autoGrow(){
   ta.style.height = Math.min(320, ta.scrollHeight) + 'px';
 }
 
+// 窄屏下缩短占位提示，避免换行后被输入框裁切
+function syncInputPlaceholder(){
+  $('#input').placeholder = window.innerWidth <= 560
+    ? '输入消息…'
+    : '输入消息，Enter 发送，Shift + Enter 换行';
+}
+
 $('#btnSend').addEventListener('click', sendMsg);
 $('#btnStop').addEventListener('click', stopGen);
 $('#input').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); }
 });
 $('#input').addEventListener('input', autoGrow);
-$('#btnNew').addEventListener('click', () => {
-  if (history.length === 0) return;
-  if (!confirm('开始新对话？当前浏览器中的聊天记录将被清空。')) return;
-  history = [];
-  saveHist();
-  renderAll();
-});
+$('#maxTok').addEventListener('change', normalizeMaxTok);
+$('#maxTok').addEventListener('blur', normalizeMaxTok);
+$('#btnNew').addEventListener('click', () => newConversation(false));
 $('#btnExport').addEventListener('click', () => {
   if (history.length === 0) { showNotice('当前没有对话内容'); return; }
   let txt = '局域网 AI 助手 对话记录\n导出时间: ' + new Date().toLocaleString() + '\n' + '='.repeat(50) + '\n\n';
@@ -674,12 +1144,16 @@ function fallbackCopy(text){
 // ---------- 启动 ----------
 renderAll();
 saveHist();
+normalizeMaxTok();
 resumeIfNeeded();
+apiCfgReady = loadConfig();
 pollStatus();
 setInterval(pollStatus, 1500);
 // 切回页面或窗口获得焦点时立即刷新，避免后台节流导致数据不更新
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pollStatus(); });
 window.addEventListener('focus', pollStatus);
+syncInputPlaceholder();
+window.addEventListener('resize', syncInputPlaceholder);
 $('#input').focus();
 </script>
 </body>

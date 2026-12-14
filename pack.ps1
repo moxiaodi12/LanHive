@@ -1,5 +1,5 @@
 ﻿<#
-    pack.ps1 - 组装可运行的 AI-Chat-Server 产物文件夹
+    pack.ps1 - 组装可运行的产物文件夹（默认 ..\Web_AI）
 
     把源码文件夹里的运行时资源（web、llama、models、config.ini、
     start.bat、使用说明.txt）同步到产物文件夹。使用增量复制，
@@ -8,7 +8,7 @@
 
     一般由 build.bat 自动调用，也可以单独运行：
         powershell -ExecutionPolicy Bypass -File .\pack.ps1
-        powershell -ExecutionPolicy Bypass -File .\pack.ps1 -Product D:\out\AI-Chat-Server
+        powershell -ExecutionPolicy Bypass -File .\pack.ps1 -Product D:\out\Web_AI
 #>
 [CmdletBinding()]
 param(
@@ -18,12 +18,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# 默认：源码文件夹 = 本脚本所在目录；产物文件夹 = 源码文件夹的同级 AI-Chat-Server
+# 默认：源码文件夹 = 本脚本所在目录；产物文件夹 = 源码文件夹的同级 Web_AI
 if (-not $Source) { $Source = $PSScriptRoot }
 $Source = (Resolve-Path -LiteralPath $Source).Path
 
 if (-not $Product) {
-    $Product = Join-Path (Split-Path -Parent $Source) 'AI-Chat-Server'
+    $Product = Join-Path (Split-Path -Parent $Source) 'Web_AI'
 }
 
 if (-not (Test-Path -LiteralPath $Product)) {

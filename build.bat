@@ -6,13 +6,13 @@ rem  Compiles server.cpp with MinGW-w64 g++ (fully static), then
 rem  assembles a ready-to-run product folder NEXT TO this source
 rem  folder:
 rem
-rem      ..\AI-Chat-Server\
+rem      ..\Web_AI\
 rem          server.exe        <- just compiled
 rem          config.ini  start.bat  web\  llama\  models\
 rem
 rem  This folder is self-contained: copy it to any Windows x64
 rem  machine that has MinGW-w64 g++ installed, run build.bat,
-rem  and you get the finished AI-Chat-Server next to it.
+rem  and you get the finished product in ..\Web_AI.
 rem
 rem  Usage:
 rem      build.bat            compile + assemble (normal use)
@@ -27,7 +27,7 @@ setlocal enabledelayedexpansion
 set "SRC=%~dp0"
 if "%SRC:~-1%"=="\" set "SRC=%SRC:~0,-1%"
 
-set "PRODUCT=%SRC%\..\AI-Chat-Server"
+set "PRODUCT=%SRC%\..\Web_AI"
 for %%i in ("%PRODUCT%") do set "PRODUCT=%%~fi"
 
 rem ---------------- locate g++ ----------------
@@ -45,6 +45,8 @@ if not defined GXX (
 
 if not defined GXX (
   for %%p in (
+    "%~dp0..\mingw64\bin\g++.exe"
+    "%~dp0..\..\mingw64\bin\g++.exe"
     "C:\Users\momo\Desktop\MOMO\toolchain\mingw64\bin\g++.exe"
     "C:\mingw64\bin\g++.exe"
     "C:\winlibs\mingw64\bin\g++.exe"
@@ -83,13 +85,20 @@ if not errorlevel 1 (
 if not exist "%PRODUCT%" mkdir "%PRODUCT%"
 
 rem ---------------- compile ----------------
+rem  Compile from inside this folder using RELATIVE paths. g++/ld on
+rem  Windows mangles non-ASCII characters in command-line arguments,
+rem  so absolute paths containing Chinese would fail; relative ASCII
+rem  paths work even when the whole project sits in a Chinese folder.
 echo.
 echo [1/2] Compiling server.cpp ...
+pushd "%SRC%"
 "%GXX%" -O2 -std=c++17 -static -static-libgcc -static-libstdc++ -s ^
-  -o "%PRODUCT%\server.exe" "%SRC%\server.cpp" ^
+  -o "..\Web_AI\server.exe" "server.cpp" ^
   -lws2_32 -liphlpapi -lwinpthread
+set "COMPILE_RC=%ERRORLEVEL%"
+popd
 
-if errorlevel 1 (
+if not "%COMPILE_RC%"=="0" (
   echo.
   echo [FAILED] compile error - see messages above.
   pause

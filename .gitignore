@@ -1,0 +1,16 @@
+# Model weights are large and are not part of this repository.
+*.gguf
+*.ggml
+/models/*
+!/models/README.md
+
+# Local runtime output
+/server.exe
+/server.log
+*.log
+
+# Editors and OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

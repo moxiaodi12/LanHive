@@ -44,15 +44,44 @@
 #pragma comment(lib, "iphlpapi.lib")
 
 // ---------------- 配置 ----------------
+// 网页端没有传 max_tokens 时使用的兜底长度（只作兜底，不写进 config.ini）
+static const int kDefaultMaxTokens = 2048;
+
+// config.ini 里没有配置 SystemPrompt 时使用的默认提示词
+static const char* kDefaultSystemPrompt =
+    "你是一个运行在用户本地电脑上的 AI 助手。请优先使用中文回答（除非用户使用其他语言）。"
+    "你擅长编写代码，尤其是 Python：写代码时给出完整、可直接运行的代码块并附简短说明。"
+    "回答应清晰、准确、有条理。";
+
 struct Config {
     int port = 9090;
     int ctxSize = 4096;
-    int maxTokens = 2048;
     bool mtpEnabled = false; // MTP（多 token 预测）投机解码，需要模型自带 MTP 头
     int mtpDraftN = 3;       // 每次草稿预测的 token 数
-    std::string modelFile = "DeepSeek-R1-Distill-Qwen-1.5B-Q3_K_M.gguf";
+    std::string modelFile = "MiniCPM5-2B-Q4_K_M.gguf";
+    std::string systemPrompt = kDefaultSystemPrompt; // 系统提示词（config.ini 可改）
 };
 static Config g_cfg;
+
+// 提示词可用的 token 上限 = 整个上下文窗口。
+// 不为输出预留空间：生成过程中上下文满了，由引擎直接截断（finish_reason=length）。
+static size_t promptTokenLimit() {
+    return (size_t)g_cfg.ctxSize;
+}
+
+// 上下文已满时返回给前端的统一提示（不压缩、不裁剪、不移动历史）
+static std::string contextFullMessage(size_t used, size_t limit) {
+    return "上下文已满：本轮已用约 " + std::to_string(used) + " / 窗口 " +
+           std::to_string(limit) + " tokens。为完整保留对话，不会自动压缩或移动上下文；"
+           "请点击左栏「＋ 新对话」清空聊天记录后重新开始。";
+}
+
+// 引擎已经算出精确 token 数时使用的提示
+static std::string contextFullMessageExact(double used, double limit) {
+    return "上下文已满：本次请求约 " + std::to_string((long long)used) + " tokens，已超过上下文窗口 " +
+           std::to_string((long long)limit) + " tokens。为完整保留对话，不会自动压缩或移动上下文；"
+           "请点击左栏「＋ 新对话」清空聊天记录后重新开始。";
+}
 
 static std::string g_exeDir;
 static std::string g_webDir;
@@ -78,7 +107,7 @@ static std::atomic<double> g_lastCompletionTokens{0};
 
 // ---------------- 日志 ----------------
 static std::mutex g_logMtx;
-static std::ofstream g_logFile;
+static FILE* g_logFile = nullptr;
 
 static std::string nowStr() {
     auto t = std::chrono::system_clock::now();
@@ -93,9 +122,10 @@ static std::string nowStr() {
 static void log(const std::string& msg) {
     std::lock_guard<std::mutex> g(g_logMtx);
     std::string line = "[" + nowStr() + "] " + msg;
-    if (g_logFile.is_open()) {
-        g_logFile << line << "\n";
-        g_logFile.flush();
+    if (g_logFile) {
+        fwrite(line.data(), 1, line.size(), g_logFile);
+        fputc('\n', g_logFile);
+        fflush(g_logFile);
     }
     // 控制台：优先用 Unicode API 输出，保证中文在任何代码页下都正常显示
     int wlen = MultiByteToWideChar(CP_UTF8, 0, line.c_str(), (int)line.size(), nullptr, 0);
@@ -117,22 +147,107 @@ static void log(const std::string& msg) {
 }
 
 // ---------------- 基础工具 ----------------
+// UTF-8 <-> UTF-16 互转：程序内部路径一律用 UTF-8 保存，
+// 调用 Windows API 时转成宽字符，保证中文（及任意 Unicode）路径不乱码。
+static std::wstring utf8ToWide(const std::string& s) {
+    if (s.empty()) return std::wstring();
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
+    if (n <= 0) return std::wstring();
+    std::wstring w((size_t)n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), &w[0], n);
+    return w;
+}
+
+static std::string wideToUtf8(const std::wstring& w) {
+    if (w.empty()) return std::string();
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr);
+    if (n <= 0) return std::string();
+    std::string s((size_t)n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), &s[0], n, nullptr, nullptr);
+    return s;
+}
+
+// 用 UTF-8 路径打开文件（内部转宽字符，中文路径可用）
+static FILE* openUtf8File(const std::string& path, const wchar_t* mode) {
+    std::wstring wp = utf8ToWide(path);
+    if (wp.empty()) return nullptr;
+    return _wfopen(wp.c_str(), mode);
+}
+
 static std::string exeDir() {
-    char buf[MAX_PATH];
-    DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
+    std::vector<wchar_t> buf(32768);
+    DWORD n = GetModuleFileNameW(nullptr, buf.data(), (DWORD)buf.size());
     if (n == 0) return "";
-    std::string p(buf, n);
-    size_t pos = p.find_last_of("\\/");
-    return pos == std::string::npos ? "" : p.substr(0, pos);
+    std::wstring p(buf.data(), n);
+    size_t pos = p.find_last_of(L"\\/");
+    return wideToUtf8(pos == std::wstring::npos ? std::wstring() : p.substr(0, pos));
 }
 
 static bool fileExists(const std::string& p) {
-    DWORD attr = GetFileAttributesA(p.c_str());
+    std::wstring wp = utf8ToWide(p);
+    if (wp.empty()) return false;
+    DWORD attr = GetFileAttributesW(wp.c_str());
     return attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
 }
 
 static std::string toLower(std::string s) {
     for (auto& c : s) c = (char)tolower((unsigned char)c);
+    return s;
+}
+
+static std::string trimStr(const std::string& s) {
+    size_t b = s.find_first_not_of(" \t\r\n");
+    if (b == std::string::npos) return "";
+    size_t e = s.find_last_not_of(" \t\r\n");
+    return s.substr(b, e - b + 1);
+}
+
+// config.ini 里提示词的转义：\n 换行、\t 制表符、\\ 反斜杠
+static std::string unescapeValue(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); i++) {
+        if (s[i] == '\\' && i + 1 < s.size()) {
+            char c = s[i + 1];
+            if (c == 'n') { out += '\n'; i++; continue; }
+            if (c == 't') { out += '\t'; i++; continue; }
+            if (c == 'r') { out += '\r'; i++; continue; }
+            if (c == '\\') { out += '\\'; i++; continue; }
+        }
+        out += s[i];
+    }
+    return out;
+}
+
+// 按 UTF-8 字符数截断（日志预览用，避免截断半个汉字）
+static std::string utf8Truncate(const std::string& s, size_t maxChars) {
+    size_t chars = 0, i = 0;
+    while (i < s.size() && chars < maxChars) {
+        unsigned char c = (unsigned char)s[i];
+        size_t len = 1;
+        if ((c & 0xE0) == 0xC0) len = 2;
+        else if ((c & 0xF0) == 0xE0) len = 3;
+        else if ((c & 0xF8) == 0xF0) len = 4;
+        if (i + len > s.size()) break;
+        i += len;
+        chars++;
+    }
+    return s.substr(0, i);
+}
+
+static size_t utf8Length(const std::string& s) {
+    size_t chars = 0;
+    for (unsigned char c : s) {
+        if ((c & 0xC0) != 0x80) chars++; // 非续接字节即一个字符的起始
+    }
+    return chars;
+}
+
+// 把多行文本压成一行（日志预览用）
+static std::string oneLine(std::string s) {
+    for (auto& c : s) {
+        if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+    }
     return s;
 }
 
@@ -201,40 +316,66 @@ static size_t estTokens(const std::string& s) {
 }
 
 // 读取配置文件 config.ini（键=值，可选）
+// SystemPrompt 支持两种多行写法：
+//     SystemPrompt = 第一行\n第二行
+//     SystemPrompt = 第一行
+//     | 第二行
 static void loadConfig() {
     std::string path = joinPath(g_exeDir, "config.ini");
-    std::ifstream f(path);
-    if (!f.is_open()) return;
+    FILE* fp = openUtf8File(path, L"rb");
+    if (!fp) return;
+    std::string data;
+    {
+        char fbuf[65536];
+        size_t rn;
+        while ((rn = fread(fbuf, 1, sizeof fbuf, fp)) > 0) data.append(fbuf, rn);
+    }
+    fclose(fp);
+    std::istringstream in(data);
     std::string line;
-    while (std::getline(f, line)) {
+    std::string lastKey;
+    while (std::getline(in, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
+        // 记事本另存为 UTF-8 时可能带 BOM，第一行先去掉
+        if (line.size() >= 3 && line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3);
+        std::string trimmed = trimStr(line);
+
+        // 多行提示词的续行：以 | 开头（必须紧跟在 SystemPrompt 之后）
+        if (!trimmed.empty() && trimmed[0] == '|' && lastKey == "systemprompt") {
+            std::string cont = trimmed.substr(1);
+            if (!cont.empty() && (cont[0] == ' ' || cont[0] == '\t')) cont.erase(0, 1);
+            if (!g_cfg.systemPrompt.empty()) g_cfg.systemPrompt += "\n";
+            g_cfg.systemPrompt += cont;
+            continue;
+        }
+        lastKey.clear();
+
+        if (trimmed.empty() || trimmed[0] == ';' || trimmed[0] == '#' || trimmed[0] == '[') continue;
         size_t pos = line.find('=');
         if (pos == std::string::npos) continue;
-        std::string key = toLower(line.substr(0, pos));
-        std::string val = line.substr(pos + 1);
-        key.erase(0, key.find_first_not_of(" \t"));
-        key.erase(key.find_last_not_of(" \t") + 1);
-        val.erase(0, val.find_first_not_of(" \t"));
-        val.erase(val.find_last_not_of(" \t") + 1);
+        std::string key = toLower(trimStr(line.substr(0, pos)));
+        std::string val = trimStr(line.substr(pos + 1));
         if (key.empty() || val.empty() || val[0] == '#' || val[0] == ';') continue;
         try {
             if (key == "port") g_cfg.port = std::stoi(val);
             else if (key == "ctxsize" || key == "ctx_size") g_cfg.ctxSize = std::stoi(val);
-            else if (key == "maxtokens" || key == "max_tokens") g_cfg.maxTokens = std::stoi(val);
             else if (key == "mtp") g_cfg.mtpEnabled = (std::stoi(val) != 0);
             else if (key == "mtpdraft" || key == "mtp_draft" || key == "mtptokens")
                 g_cfg.mtpDraftN = std::stoi(val);
             else if (key == "model" || key == "modelfile" || key == "model_file") g_cfg.modelFile = val;
+            else if (key == "systemprompt" || key == "system_prompt" || key == "prompt")
+                g_cfg.systemPrompt = unescapeValue(val);
+            lastKey = key;
         } catch (...) {
             log("[警告] config.ini 中无效的配置值: " + line);
         }
     }
     if (g_cfg.ctxSize < 512) g_cfg.ctxSize = 512;
-    if (g_cfg.maxTokens < 64) g_cfg.maxTokens = 64;
-    if (g_cfg.maxTokens > g_cfg.ctxSize - 128) g_cfg.maxTokens = g_cfg.ctxSize - 128;
     if (g_cfg.port < 1 || g_cfg.port > 65535) g_cfg.port = 9090;
     if (g_cfg.mtpDraftN < 1) g_cfg.mtpDraftN = 1;
     if (g_cfg.mtpDraftN > 8) g_cfg.mtpDraftN = 8;
+    g_cfg.systemPrompt = trimStr(g_cfg.systemPrompt);
+    if (g_cfg.systemPrompt.empty()) g_cfg.systemPrompt = kDefaultSystemPrompt;
 }
 
 // ---------------- Winsock 工具 ----------------
@@ -358,6 +499,8 @@ static std::string buildLlamaArgs() {
     oss << " --port " << g_llamaPort;
     oss << " --ctx-size " << g_cfg.ctxSize;
     oss << " --parallel 1";
+    // 明确关闭上下文移动：上下文不够时让引擎直接报错，而不是悄悄丢弃/搬动历史
+    oss << " --no-context-shift";
     oss << " --temp 0.6";
     oss << " --top-p 0.95";
     oss << " --reasoning-budget 768";
@@ -390,7 +533,11 @@ static bool spawnLlama() {
     std::string cmdline = buildLlamaArgs();
     log("[启动] " + cmdline);
 
-    STARTUPINFOA si{};
+    // 命令行和启动目录都转成宽字符，中文路径不会乱码 / 找不到文件
+    std::wstring wcmd = utf8ToWide(cmdline);
+    std::wstring wdir = utf8ToWide(g_exeDir);
+
+    STARTUPINFOW si{};
     si.cb = sizeof si;
     si.dwFlags = STARTF_USESTDHANDLES;
     si.hStdOutput = outWrite;
@@ -398,8 +545,8 @@ static bool spawnLlama() {
     si.hStdInput = nullptr;
 
     PROCESS_INFORMATION pi{};
-    BOOL ok = CreateProcessA(nullptr, (LPSTR)cmdline.c_str(), nullptr, nullptr, TRUE,
-        CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr, g_exeDir.c_str(), &si, &pi);
+    BOOL ok = CreateProcessW(nullptr, wcmd.empty() ? nullptr : &wcmd[0], nullptr, nullptr, TRUE,
+        CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr, wdir.empty() ? nullptr : wdir.c_str(), &si, &pi);
     if (!ok) {
         log("[错误] 无法启动 llama-server.exe（错误码 " + std::to_string(GetLastError()) + "）");
         CloseHandle(outRead);
@@ -485,9 +632,11 @@ static json::Value llamaGetJson(const std::string& path, int timeoutMs = 3000) {
 }
 
 // 流式 POST（SSE），onData 逐块回调；返回是否完整成功
+// errOut 非空时，失败会带回 AI 引擎的错误响应，便于区分“上下文超限”等情况
 static bool llamaStreamPost(const std::string& path, const std::string& body,
                             const std::function<void(const std::string&)>& onData,
-                            const std::atomic<bool>* cancel) {
+                            const std::atomic<bool>* cancel,
+                            std::string* errOut = nullptr) {
     SOCKET s = tcpConnect("127.0.0.1", g_llamaPort, 3000);
     if (s == INVALID_SOCKET) return false;
     setRecvTimeout(s, 1000);
@@ -520,12 +669,13 @@ static bool llamaStreamPost(const std::string& path, const std::string& body,
     std::string headers = hdr.substr(0, hdrEnd);
     bool okStatus = headers.find("200") != std::string::npos;
     if (!okStatus) {
-        // 非 200：把错误体读出来记日志
-        std::string errBody;
+        // 非 200：把错误体读出来记日志（注意正文可能已随响应头一起收到）
+        std::string errBody = hdr.substr(hdrEnd + 4);
         int n;
         while ((n = recv(s, buf, sizeof buf, 0)) > 0) errBody.append(buf, n);
         closesocket(s);
         log("[错误] AI 引擎返回错误: " + headers.substr(0, 200) + " | " + errBody.substr(0, 300));
+        if (errOut) *errOut = errBody;
         return false;
     }
     std::string rest = hdr.substr(hdrEnd + 4);
@@ -648,6 +798,13 @@ struct ChatMsg {
     std::string content;
 };
 
+// 估算一组消息的 token 用量（系统提示词单独计算）
+static size_t countPromptTokens(const std::vector<ChatMsg>& msgs) {
+    size_t total = 0;
+    for (auto& m : msgs) total += estTokens(m.content);
+    return total;
+}
+
 struct Job {
     std::string ticket;
     std::string client;
@@ -658,9 +815,8 @@ struct Job {
     std::string error;
     double promptTokens = 0;
     double completionTokens = 0;
-    bool trimmed = false;
-    int removed = 0;
-    bool truncated = false; // 达到最大长度被截断
+    bool contextFull = false; // 因上下文已满被拒绝
+    bool truncated = false;   // 达到最大长度被截断
     std::atomic<bool> cancel{false};
     std::chrono::steady_clock::time_point created = std::chrono::steady_clock::now();
     std::chrono::steady_clock::time_point started;
@@ -695,34 +851,52 @@ static void refreshLlamaStatus() {
     g_propsCache = llamaGetJson("/props", 1500);
 }
 
+// 去掉模型自己输出的思考标签，避免与前端使用的 <thinking> 协议标签冲突
+static std::string stripThinkMarkers(const std::string& s) {
+    static const char* kTags[] = {
+        "</thinking>", "<thinking>", "</think>", "<think>",
+        "</思考>", "<思考>", "</深度思考>", "<深度思考>"
+    };
+    std::string out = s;
+    for (const char* tag : kTags) {
+        std::string lowTag = toLower(tag);
+        for (;;) {
+            std::string low = toLower(out);
+            size_t pos = low.find(lowTag);
+            if (pos == std::string::npos) break;
+            out.erase(pos, lowTag.size());
+        }
+    }
+    return out;
+}
+
 // 执行一个任务
 static void runJob(std::shared_ptr<Job> job) {
     log("[任务] 开始生成 client=" + job->client.substr(0, 8) +
         " 消息数=" + std::to_string(job->messages.size()));
 
-    // 1) 超出上下文时裁剪最早的对话（保留 system）
-    std::vector<ChatMsg> msgs = job->messages;
-    size_t limit = (size_t)g_cfg.ctxSize > (size_t)job->maxTokens + 512
-        ? (size_t)g_cfg.ctxSize - (size_t)job->maxTokens - 512
-        : (size_t)g_cfg.ctxSize / 2;
-    size_t total = 0;
-    for (auto& m : msgs) total += estTokens(m.content);
-    while (msgs.size() > 1 && total > limit) {
-        int idx = -1;
-        for (size_t i = 0; i < msgs.size(); i++) {
-            if (msgs[i].role != "system") { idx = (int)i; break; }
-        }
-        if (idx < 0) break;
-        total -= estTokens(msgs[idx].content);
-        msgs.erase(msgs.begin() + idx);
-        job->removed++;
-    }
-    if (job->removed > 0) {
-        job->trimmed = true;
-        log("[任务] 对话超出上下文，自动省略了最早的 " + std::to_string(job->removed) + " 条消息");
+    // 1) 上下文检查：不做任何压缩或裁剪。
+    //    只有“提示词本身装不进上下文”才拒绝；否则照常生成，
+    //    生成过程中上下文满了由引擎自动截断（不预留输出空间）。
+    size_t used = estTokens(g_cfg.systemPrompt) + countPromptTokens(job->messages);
+    size_t limit = promptTokenLimit();
+    if (used >= limit) {
+        job->doneAt = std::chrono::steady_clock::now();
+        job->contextFull = true;
+        job->state.store(3);
+        job->error = contextFullMessage(used, limit);
+        log("[任务] 上下文已满，已拒绝 ticket=" + job->ticket +
+            "（已用约 " + std::to_string(used) + " / 窗口 " +
+            std::to_string(limit) + " tokens）");
+        return;
     }
 
-    // 2) 构造请求
+    // 2) 构造请求（system 提示词统一由 config.ini 提供）
+    std::vector<ChatMsg> msgs;
+    msgs.reserve(job->messages.size() + 1);
+    msgs.push_back({ "system", g_cfg.systemPrompt });
+    for (auto& m : job->messages) msgs.push_back(m);
+
     json::Value req = json::Value::mkObject();
     json::Value arr = json::Value::mkArray();
     for (auto& m : msgs) {
@@ -744,6 +918,7 @@ static void runJob(std::shared_ptr<Job> job) {
     // 3) 流式请求
     std::string sseBuf;
     bool inThink = false;
+    std::string llamaErr;
     bool ok = llamaStreamPost("/v1/chat/completions", body, [&](const std::string& data) {
         sseBuf += data;
         size_t pos;
@@ -759,23 +934,31 @@ static void runJob(std::shared_ptr<Job> job) {
                 const json::Value& choices = v["choices"];
                 if (choices.type == json::Type::Array && choices.size() > 0) {
                     const json::Value& delta = choices.at(0)["delta"];
-                    std::string piece;
-                    bool addThinkOpen = false, addThinkClose = false;
                     const json::Value& rc = delta["reasoning_content"];
-                    if (rc.type == json::Type::String && !rc.str.empty()) {
-                        if (!inThink) { addThinkOpen = true; inThink = true; }
-                        piece = rc.str;
-                    }
                     const json::Value& ct = delta["content"];
-                    if (ct.type == json::Type::String && !ct.str.empty()) {
-                        if (inThink) { addThinkClose = true; inThink = false; }
-                        if (!addThinkOpen) piece = ct.str; else piece += ct.str;
+                    std::string thinkPiece;
+                    std::string bodyPiece;
+                    if (rc.type == json::Type::String && !rc.str.empty()) thinkPiece = stripThinkMarkers(rc.str);
+                    if (ct.type == json::Type::String && !ct.str.empty()) bodyPiece = stripThinkMarkers(ct.str);
+
+                    bool addThinkOpen = false, addThinkClose = false;
+                    if (!thinkPiece.empty() && !inThink) {
+                        addThinkOpen = true;
+                        inThink = true;
                     }
-                    if (!piece.empty() || addThinkOpen || addThinkClose) {
+                    // 正文片段必须先关闭思考块再输出：
+                    // 思考结束和正文开头可能出现在同一个增量里，
+                    // 否则正文开头的几个字会被渲染进“深度思考”内容中
+                    if (!bodyPiece.empty() && inThink) {
+                        addThinkClose = true;
+                        inThink = false;
+                    }
+                    if (addThinkOpen || addThinkClose || !thinkPiece.empty() || !bodyPiece.empty()) {
                         std::lock_guard<std::mutex> g(job->mtx);
                         if (addThinkOpen) job->result += "<thinking>";
-                        if (!piece.empty()) job->result += piece;
+                        job->result += thinkPiece;
                         if (addThinkClose) job->result += "</thinking>";
+                        job->result += bodyPiece;
                     }
                     const json::Value& fr = choices.at(0)["finish_reason"];
                     if (fr.type == json::Type::String && fr.str == "length") {
@@ -791,7 +974,7 @@ static void runJob(std::shared_ptr<Job> job) {
                 // 忽略无法解析的行
             }
         }
-    }, &job->cancel);
+    }, &job->cancel, &llamaErr);
 
     {
         std::lock_guard<std::mutex> g(job->mtx);
@@ -804,9 +987,30 @@ static void runJob(std::shared_ptr<Job> job) {
             job->state.store(4);
             log("[任务] 已取消 ticket=" + job->ticket);
         } else if (!g_shutdown.load()) {
-            job->state.store(3);
-            job->error = "与 AI 引擎通信中断，请稍后重试";
-            log("[错误] 任务失败 ticket=" + job->ticket + "：与 AI 引擎通信中断");
+            std::string lowErr = toLower(llamaErr);
+            if (lowErr.find("exceed_context_size_error") != std::string::npos ||
+                lowErr.find("exceeds the available context size") != std::string::npos) {
+                // 估算偏小、把超长请求发到了引擎：按“上下文已满”处理，不做任何裁剪
+                job->contextFull = true;
+                double nPrompt = 0, nCtx = 0;
+                try {
+                    json::Value e = json::parse(llamaErr);
+                    nPrompt = e["error"]["n_prompt_tokens"].getNum(0);
+                    nCtx = e["error"]["n_ctx"].getNum(0);
+                } catch (...) {
+                }
+                job->error = (nPrompt > 0 && nCtx > 0)
+                    ? contextFullMessageExact(nPrompt, nCtx)
+                    : contextFullMessage(used, limit);
+                job->state.store(3);
+                log("[任务] AI 引擎报告上下文超限，已拒绝 ticket=" + job->ticket +
+                    "（引擎: " + std::to_string((long long)nPrompt) + " / " +
+                    std::to_string((long long)nCtx) + " tokens）");
+            } else {
+                job->state.store(3);
+                job->error = "与 AI 引擎通信中断，请稍后重试";
+                log("[错误] 任务失败 ticket=" + job->ticket + "：与 AI 引擎通信中断");
+            }
         } else {
             job->state.store(3);
         }
@@ -823,8 +1027,7 @@ static void runJob(std::shared_ptr<Job> job) {
     double secs = std::chrono::duration_cast<std::chrono::milliseconds>(job->doneAt - job->started).count() / 1000.0;
     log("[任务] 完成 ticket=" + job->ticket +
         " 用时=" + std::to_string((int)secs) + "s" +
-        " 输出=" + std::to_string((int)job->completionTokens) + " tokens" +
-        (job->trimmed ? " (已裁剪历史)" : ""));
+        " 输出=" + std::to_string((int)job->completionTokens) + " tokens");
 }
 
 // 工作线程：串行处理队列
@@ -931,11 +1134,13 @@ static const char* contentTypeFor(const std::string& path) {
 }
 
 static bool readFile(const std::string& path, std::string& out) {
-    std::ifstream f(path, std::ios::binary);
-    if (!f.is_open()) return false;
-    std::ostringstream ss;
-    ss << f.rdbuf();
-    out = ss.str();
+    FILE* f = openUtf8File(path, L"rb");
+    if (!f) return false;
+    out.clear();
+    char buf[65536];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+    fclose(f);
     return true;
 }
 
@@ -1129,12 +1334,11 @@ static void handleResult(SOCKET s, const std::string& query) {
             (*r.obj)["state"] = "error";
             (*r.obj)["text"] = text;
             (*r.obj)["error"] = job->error.empty() ? "生成失败" : job->error;
+            (*r.obj)["context_full"] = job->contextFull;
         } else {
             (*r.obj)["state"] = "cancelled";
             (*r.obj)["text"] = text;
         }
-        (*r.obj)["trimmed"] = job->trimmed;
-        (*r.obj)["removed"] = (double)job->removed;
         (*r.obj)["elapsed_s"] = (double)std::chrono::duration_cast<std::chrono::milliseconds>(
             job->doneAt - job->started).count() / 1000.0;
     }
@@ -1172,7 +1376,8 @@ static void handleChat(SOCKET s, const std::string& body) {
         std::string role = m["role"].getStr();
         std::string content = m["content"].getStr();
         if (role.empty() || content.empty()) continue;
-        if (role != "system" && role != "user" && role != "assistant") continue;
+        // system 提示词统一由 config.ini 提供，忽略客户端传入的 system 消息
+        if (role != "user" && role != "assistant") continue;
         msgs.push_back({ role, content });
     }
     if (msgs.empty()) {
@@ -1181,10 +1386,31 @@ static void handleChat(SOCKET s, const std::string& body) {
         sendJson(s, 400, err);
         return;
     }
-    int maxTokens = (int)req["max_tokens"].getInt(g_cfg.maxTokens);
-    if (maxTokens < 64) maxTokens = 64;
-    if (maxTokens > 8192) maxTokens = 8192;
-    if (maxTokens > g_cfg.ctxSize - 128) maxTokens = g_cfg.ctxSize - 128;
+    // 最大输出长度由网页端决定（config.ini 里不配置）
+    int maxTokens = (int)req["max_tokens"].getInt(kDefaultMaxTokens);
+    if (maxTokens < 1) maxTokens = 1;
+    if (maxTokens > 1000000) maxTokens = 1000000;
+
+    // 上下文检查：只有提示词本身放不下才拒绝，不压缩、不裁剪、不移动历史
+    {
+        size_t used = estTokens(g_cfg.systemPrompt) + countPromptTokens(msgs);
+        size_t limit = promptTokenLimit();
+        if (used >= limit) {
+            json::Value err = json::Value::mkObject();
+            (*err.obj)["error"] = contextFullMessage(used, limit);
+            (*err.obj)["code"] = "context_full";
+            (*err.obj)["context_full"] = true;
+            (*err.obj)["used_tokens"] = (double)used;
+            (*err.obj)["limit_tokens"] = (double)limit;
+            (*err.obj)["ctx_size"] = (double)g_cfg.ctxSize;
+            (*err.obj)["max_tokens"] = (double)maxTokens;
+            log("[请求] 上下文已满，拒绝 client=" + client.substr(0, 8) +
+                "（已用约 " + std::to_string(used) + " / 窗口 " +
+                std::to_string(limit) + " tokens）");
+            sendJson(s, 409, err);
+            return;
+        }
+    }
 
     // 该用户是否已有排队/生成中的请求（只查队列，不查已完成结果）
     {
@@ -1282,6 +1508,17 @@ static void handleCancel(SOCKET s, const std::string& body) {
     sendJson(s, 200, r);
 }
 
+// GET /api/config —— 前端启动时读取提示词与上下文大小
+static void handleConfigApi(SOCKET s) {
+    json::Value r = json::Value::mkObject();
+    (*r.obj)["system_prompt"] = g_cfg.systemPrompt;
+    (*r.obj)["ctx_size"] = (double)g_cfg.ctxSize;
+    (*r.obj)["model"] = g_cfg.modelFile;
+    // 提示词装不进上下文时拒绝；否则生成到上下文满为止（不预留输出空间）
+    (*r.obj)["context_policy"] = "no_trim_truncate_output";
+    sendJson(s, 200, r);
+}
+
 // 处理单个客户端连接
 static void handleConn(SOCKET s) {
     setRecvTimeout(s, 10000);
@@ -1350,6 +1587,8 @@ static void handleConn(SOCKET s) {
         handleCancel(s, body);
     } else if (method == "GET" && path == "/api/status") {
         handleStatus(s, query);
+    } else if (method == "GET" && path == "/api/config") {
+        handleConfigApi(s);
     } else if (method == "GET" && path == "/api/result") {
         handleResult(s, query);
     } else if (method == "GET" && path == "/api/ping") {
@@ -1415,7 +1654,7 @@ int main() {
     g_exeDir = exeDir();
     g_webDir = joinPath(g_exeDir, "web");
     g_llamaExe = joinPath(g_exeDir, "llama\\llama-server.exe");
-    g_modelPath = joinPath(g_exeDir, "models\\DeepSeek-R1-Distill-Qwen-1.5B-Q3_K_M.gguf");
+    g_modelPath = joinPath(g_exeDir, "models\\MiniCPM5-2B-Q4_K_M.gguf");
 
     loadConfig();
     if (!g_cfg.modelFile.empty()) {
@@ -1429,16 +1668,24 @@ int main() {
     // 打开日志文件；若文件为空则写入 UTF-8 BOM，方便记事本识别中文
     {
         std::string logPath = joinPath(g_exeDir, "server.log");
-        std::ifstream chk(logPath, std::ios::binary | std::ios::ate);
         bool empty = true;
-        if (chk.is_open()) { empty = (chk.tellg() == 0); chk.close(); }
-        g_logFile.open(logPath, std::ios::app | std::ios::binary);
-        if (g_logFile.is_open() && empty) g_logFile.write("\xEF\xBB\xBF", 3);
+        FILE* chk = openUtf8File(logPath, L"rb");
+        if (chk) {
+            fseek(chk, 0, SEEK_END);
+            empty = (ftell(chk) == 0);
+            fclose(chk);
+        }
+        g_logFile = openUtf8File(logPath, L"ab");
+        if (g_logFile && empty) fwrite("\xEF\xBB\xBF", 1, 3, g_logFile);
     }
 
     log("==================================================");
     log("  局域网 AI 聊天服务器  v1.0");
     log("  模型: " + g_cfg.modelFile);
+    log("  上下文: " + std::to_string(g_cfg.ctxSize) +
+        " tokens（提示词装满整个窗口；生成时超出会被直接截断）");
+    log("  系统提示词: " + std::to_string(utf8Length(g_cfg.systemPrompt)) + " 字符 · " +
+        utf8Truncate(oneLine(g_cfg.systemPrompt), 40) + " …");
     log("==================================================");
 
     if (!fileExists(g_llamaExe)) {
