@@ -1,7 +1,21 @@
 # 更新记录 / Changelog
 
-本文件记录 LanChat 的主要版本更新。  
-Notable changes to LanChat are recorded in this file.
+本文件记录 LanHive 的主要版本更新。  
+Notable changes to LanHive are recorded in this file.
+
+## v1.1.1 — 2026-12-14
+
+### 中文
+
+- 项目品牌由 LanChat 更名为 LanHive；仓库名、文档与发行包文件名同步更新。
+- 程序启动日志更新为 LanHive v1.1.1。
+
+### English
+
+- Renamed the project from LanChat to LanHive and updated the repository name, documentation and release package file names.
+- Updated the startup banner to LanHive v1.1.1.
+
+[v1.1.0...v1.1.1](https://github.com/moxiaodi12/LanHive/compare/v1.1.0...v1.1.1)
 
 ## v1.1.0 — 2026-12-14
 
@@ -31,4 +45,4 @@ Notable changes to LanChat are recorded in this file.
 
 - 初始公开发布。 / Initial public release.
 
-[v1.0.0...v1.1.0](https://github.com/moxiaodi12/LanChat/compare/v1.0.0...v1.1.0)
+[v1.0.0...v1.1.1](https://github.com/moxiaodi12/LanHive/compare/v1.0.0...v1.1.1)

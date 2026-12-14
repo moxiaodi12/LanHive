@@ -1680,7 +1680,7 @@ int main() {
     }
 
     log("==================================================");
-    log("  LanChat · 局域网 AI 聊天服务器  v1.1.0");
+    log("  LanHive · 局域网 AI 聊天服务器  v1.1.1");
     log("  模型: " + g_cfg.modelFile);
     log("  上下文: " + std::to_string(g_cfg.ctxSize) +
         " tokens（提示词装满整个窗口；生成时超出会被直接截断）");

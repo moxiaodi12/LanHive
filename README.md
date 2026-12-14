@@ -1,12 +1,12 @@
-# LanChat · 局域网离线 AI 助手
+# LanHive · 局域网离线 AI 助手
 
 **简体中文** | [English](./README.en.md)
 
-LanChat 是一个可在 Windows 电脑上完全离线运行的局域网 AI 聊天服务：只需在一台主机上启动，局域网内其他设备用浏览器打开地址即可对话，无需安装客户端，也无需连接互联网。
+LanHive 是一个可在 Windows 电脑上完全离线运行的局域网 AI 聊天服务：只需在一台主机上启动，局域网内其他设备用浏览器打开地址即可对话，无需安装客户端，也无需连接互联网。
 
 > 本仓库是源码仓库：大型 GGUF 模型文件和编译产物 `server.exe` 不纳入 Git，请按下文「快速开始」准备模型并构建。
 
-最新 Windows x64 发行包见 [GitHub Releases](https://github.com/moxiaodi12/LanChat/releases/latest)，版本变更见 [CHANGELOG.md](./CHANGELOG.md)。
+最新 Windows x64 发行包见 [GitHub Releases](https://github.com/moxiaodi12/LanHive/releases/latest)，版本变更见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 功能特性
 
@@ -29,13 +29,13 @@ LanChat 是一个可在 Windows 电脑上完全离线运行的局域网 AI 聊�
 - Chrome / Edge 等现代浏览器
 - 从源码构建需要 MinGW-w64 `g++`（见下文）
 
-> 不想从源码构建？可直接从 [GitHub Releases](https://github.com/moxiaodi12/LanChat/releases/latest) 下载 Windows x64 发行包，解压并把模型放入 `models\` 后双击 `start.bat`。发行包不包含模型权重。
+> 不想从源码构建？可直接从 [GitHub Releases](https://github.com/moxiaodi12/LanHive/releases/latest) 下载 Windows x64 发行包，解压并把模型放入 `models\` 后双击 `start.bat`。发行包不包含模型权重。
 
 ### 1. 获取源码
 
 ```powershell
-git clone https://github.com/moxiaodi12/LanChat.git
-cd LanChat
+git clone https://github.com/moxiaodi12/LanHive.git
+cd LanHive
 ```
 
 ### 2. 准备模型
@@ -126,7 +126,7 @@ Web 界面通过以下本地接口与服务器通信（默认 `http://127.0.0.1:
 ## 项目结构
 
 ```text
-LanChat/
+LanHive/
 ├─ server.cpp          C++17 单文件主程序：HTTP 服务、队列、配置、llama-server 进程管理
 ├─ json.hpp            nlohmann/json 单头文件库
 ├─ web/index.html      网页界面（HTML/CSS/JS，单文件）

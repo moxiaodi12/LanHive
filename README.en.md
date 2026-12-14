@@ -1,12 +1,12 @@
-# LanChat — Offline LAN AI Assistant
+# LanHive — Offline LAN AI Assistant
 
 **English** | [简体中文](./README.md)
 
-LanChat is a fully offline AI chat server for Windows PCs. Start it on one host and let other devices on the same local network chat through a web browser — no client installation and no internet connection required. All inference runs on the host's CPU.
+LanHive is a fully offline AI chat server for Windows PCs. Start it on one host and let other devices on the same local network chat through a web browser — no client installation and no internet connection required. All inference runs on the host's CPU.
 
 > This is a source repository. Large GGUF models and the compiled `server.exe` are not tracked by Git. Follow the Quick Start below to prepare a model and build the app.
 
-The latest Windows x64 package is available on [GitHub Releases](https://github.com/moxiaodi12/LanChat/releases/latest); see [CHANGELOG.md](./CHANGELOG.md) for version history.
+The latest Windows x64 package is available on [GitHub Releases](https://github.com/moxiaodi12/LanHive/releases/latest); see [CHANGELOG.md](./CHANGELOG.md) for version history.
 
 ## Features
 
@@ -29,13 +29,13 @@ The latest Windows x64 package is available on [GitHub Releases](https://github.
 - A modern browser such as Chrome or Edge
 - MinGW-w64 `g++` to build from source (see below)
 
-> Prefer not to build? Download the Windows x64 release package from [GitHub Releases](https://github.com/moxiaodi12/LanChat/releases/latest), extract it, put a model in `models\`, and double-click `start.bat`. The release package does not include model weights.
+> Prefer not to build? Download the Windows x64 release package from [GitHub Releases](https://github.com/moxiaodi12/LanHive/releases/latest), extract it, put a model in `models\`, and double-click `start.bat`. The release package does not include model weights.
 
 ### 1. Get the source
 
 ```powershell
-git clone https://github.com/moxiaodi12/LanChat.git
-cd LanChat
+git clone https://github.com/moxiaodi12/LanHive.git
+cd LanHive
 ```
 
 ### 2. Prepare a model
@@ -126,7 +126,7 @@ The web UI uses the following local endpoints (default `http://127.0.0.1:9090`):
 ## Repository layout
 
 ```text
-LanChat/
+LanHive/
 ├─ server.cpp         C++17 single-file server: HTTP, queue, config, llama-server process control
 ├─ json.hpp           nlohmann/json single-header library
 ├─ web/index.html     Web UI (HTML/CSS/JS, single file)
